@@ -1,0 +1,46 @@
+<!-- FILE: world.html — витрина окружения «Пустошей Зазеркалья» -->
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Мир — Пустоши Зазеркалья</title>
+    <style>
+      :root { --ink: #e9d8ff; --dim: #9b86b8; --line: #6b3fa0; --bg: #0b0612; --panel: rgba(24, 12, 40, 0.86); }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+        font-family: "Courier New", ui-monospace, monospace; overflow: hidden; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+      .vignette { position: fixed; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 50%, rgba(5, 0, 12, 0.8) 100%); }
+      .scan { position: fixed; inset: 0; pointer-events: none; opacity: 0.16;
+        background: repeating-linear-gradient(0deg, rgba(0,0,0,0.6) 0 1px, transparent 1px 3px); }
+      aside { position: fixed; top: 16px; left: 16px; bottom: 16px; width: 270px; padding: 14px 12px;
+        background: var(--panel); border: 1px solid var(--line); box-shadow: 0 0 24px rgba(140, 70, 220, 0.25); overflow-y: auto; }
+      aside h1 { font-size: 15px; letter-spacing: 3px; margin: 0 0 2px; }
+      aside .eyebrow { font-size: 9px; letter-spacing: 2px; color: var(--dim); margin-bottom: 12px; }
+      aside button.item { display: block; width: 100%; text-align: left; padding: 5px 8px; margin: 2px 0;
+        background: transparent; color: var(--ink); border: 1px solid transparent; font: inherit; font-size: 12px; cursor: pointer; }
+      aside button.item:hover { border-color: rgba(178, 107, 255, 0.5); }
+      aside button.item.active { background: rgba(107, 63, 160, 0.45); border-color: #b26bff; }
+      aside a { color: #c99bff; font-size: 11px; }
+      #title { position: fixed; right: 16px; bottom: 16px; padding: 10px 14px; background: var(--panel);
+        border: 1px solid var(--line); font-size: 16px; letter-spacing: 2px; }
+      body.clean aside, body.clean #title, body.clean .scan { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div class="vignette"></div>
+    <div class="scan"></div>
+    <aside>
+      <h1>МИР ЗАЗЕРКАЛЬЯ</h1>
+      <div class="eyebrow">ПРОПСЫ · ПОСТРОЙКИ · ПОДЗЕМЕЛЬЯ</div>
+      <div><a href="characters.html">← персонажи</a> · <a href="#" onclick="__world.overview();return false">общий план</a></div>
+      <div id="list"></div>
+    </aside>
+    <div id="title"></div>
+    <script type="module" src="/src/worldGallery.js"></script>
+  </body>
+</html>

@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         characters: resolve(__dirname, 'characters.html'),
+        world: resolve(__dirname, 'world.html'),
       },
     },
   },

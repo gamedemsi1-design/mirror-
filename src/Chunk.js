@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { CollisionGroups } from './Engine.js';
 import { makeSeededRandom } from './Noise.js';
+import { variantAt } from './world/props.js';
 
 // Переиспользуемые временные объекты уровня модуля: сборка сотен инстансов
 // не создаёт ни одного промежуточного Vector3/Matrix4 в куче.
@@ -51,6 +52,28 @@ const Y_AXIS_CANNON = Y_AXIS; // псевдоним для читаемости 
 const _shapeOffset = new CANNON.Vec3();
 const _shapeOrientation = new CANNON.Quaternion();
 const _crownPosition = new THREE.Vector3(); // вершины крон деревьев
+
+/**
+ * ПАЧКА ПРОПСОВ: копит матрицы экземпляров по вариантам модели, а при
+ * commit() создаёт по InstancedMesh на каждый слой каждого непустого варианта
+ * (ровно нужного размера — без запасных capacity-буферов).
+ */
+class PropBatch {
+  constructor(variants, name, salt) {
+    this.variants = variants;
+    this.name = name;
+    this.salt = salt;
+    this.buffers = variants.map(() => []);
+  }
+
+  /** Добавить экземпляр; вариант выбирается хэшем мировой позиции. */
+  add(matrix, x, z) {
+    const v = variantAt(x, z, this.variants.length, this.salt);
+    const out = this.buffers[v];
+    const el = matrix.elements;
+    for (let i = 0; i < 16; i += 1) out.push(el[i]);
+  }
+}
 
 /** Плавная ступень 0..1 с зажимом краёв (для смешения биомов). */
 function smoothstep01(t) {
@@ -287,23 +310,25 @@ export class Chunk {
     const step = size / grid;
     const capacity = grid * grid;
 
-    const spikes = new THREE.InstancedMesh(this.shared.geometries.spike, this.shared.materials.spike, capacity);
-    const stems = new THREE.InstancedMesh(this.shared.geometries.stem, this.shared.materials.stem, capacity);
-    const caps = new THREE.InstancedMesh(this.shared.geometries.cap, this.shared.materials.cap, capacity);
-    const shards = new THREE.InstancedMesh(this.shared.geometries.shard, this.shared.materials.shard, capacity);
+    // МОДЕЛИ ПРОПСОВ: src/world/props.js (варианты × слои). Каждый вид копит
+    // матрицы в своей PropBatch; InstancedMesh'ы создаются в конце.
+    const P = this.shared.props;
+    const spikes = new PropBatch(P.spike, 'Stone spikes', 1);
+    const mushrooms = new PropBatch(P.mushroom, 'Mushrooms', 2);
+    const shards = new PropBatch(P.bone, 'Bone shards', 3);
     // МОСТЫ ИЗ КАРТ: запас удвоен — теперь концы мостов получают ПОДМОСТКИ:
     // веер из 2-4 карточных ступеней от первой карты моста к суше
     // (пожелание п.2 — «как забираться на мост?»).
     const cards = new THREE.InstancedMesh(this.shared.geometries.card, this.shared.materials.card, capacity * 2);
-    const trunks = new THREE.InstancedMesh(this.shared.geometries.treeTrunk, this.shared.materials.treeTrunk, capacity);
-    const crowns = new THREE.InstancedMesh(this.shared.geometries.treeCrown, this.shared.materials.treeCrown, capacity * 3);
-    const gears = new THREE.InstancedMesh(this.shared.geometries.gear, this.shared.materials.gear, capacity);
-    const pipes = new THREE.InstancedMesh(this.shared.geometries.pipe, this.shared.materials.pipe, capacity);
+    const trunks = new PropBatch(P.trunk, 'Weeping trees', 4);
+    const crowns = new PropBatch(P.crown, 'Blood crowns', 5);
+    const gears = new PropBatch(P.gear, 'Buried gears', 6);
+    const pipes = new PropBatch(P.pipe, 'Rusted pipes', 7);
     // RPG: новые биомные фамильи декораций.
-    const crystals = new THREE.InstancedMesh(this.shared.geometries.crystal, this.shared.materials.crystal, capacity);
-    const reeds = new THREE.InstancedMesh(this.shared.geometries.spike, this.shared.materials.reed, capacity);
-    const spores = new THREE.InstancedMesh(this.shared.geometries.spore, this.shared.materials.sporeGlow, capacity);
-    const ruins = new THREE.InstancedMesh(this.shared.geometries.unitBox, this.shared.materials.ruin, capacity * 2);
+    const crystals = new PropBatch(P.crystal, 'Crystal druse', 8);
+    const reeds = new PropBatch(P.reed, 'Dream reeds', 9);
+    const spores = new PropBatch(P.spore, 'Spore lights', 10);
+    const ruins = new PropBatch(P.ruin, 'Ash ruins', 11);
     let spikeCount = 0;
     let mushroomCount = 0;
     let shardCount = 0;
@@ -444,7 +469,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(gearScale, gearScale, gearScale);
             _matrix.compose(_position, _quaternion, _scale);
-            gears.setMatrixAt(gearCount, _matrix);
+            gears.add(_matrix, worldX, worldZ);
             gearCount += 1;
             _shapeOffset.set(worldX, height + gearScale * 0.35, worldZ);
             _shapeOrientation.setFromAxisAngle(Y_AXIS_CANNON, gearYaw);
@@ -462,7 +487,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(0.7 + this.random() * 0.8, pipeHeight, 0.7 + this.random() * 0.8);
             _matrix.compose(_position, _quaternion, _scale);
-            pipes.setMatrixAt(pipeCount, _matrix);
+            pipes.add(_matrix, worldX, worldZ);
             pipeCount += 1;
             this._addStaticCylinder(worldX, height - 0.2 + pipeHeight * 0.45, worldZ, 0.34, pipeHeight * 0.9);
           }
@@ -475,7 +500,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(nodeScale, nodeScale, nodeScale);
             _matrix.compose(_position, _quaternion, _scale);
-            gears.setMatrixAt(gearCount, _matrix);
+            gears.add(_matrix, worldX, worldZ);
             gearCount += 1;
             this.glowPoints.push({
               kind: 'gear', res: 'gears', amount: 2,
@@ -496,7 +521,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(baseScale * 0.55, baseScale, baseScale * 0.55);
             _matrix.compose(_position, _quaternion, _scale);
-            crystals.setMatrixAt(crystalCount, _matrix);
+            crystals.add(_matrix, worldX, worldZ);
             crystalCount += 1;
             this._addStaticCylinder(worldX, height + baseScale * 0.35, worldZ, 0.4 * baseScale * 0.55, baseScale * 1.3);
 
@@ -516,7 +541,7 @@ export class Chunk {
             const shardScale = 0.4 + this.random() * 0.5;
             _scale.set(shardScale, shardScale, shardScale);
             _matrix.compose(_position, _quaternion, _scale);
-            crystals.setMatrixAt(crystalCount, _matrix);
+            crystals.add(_matrix, worldX, worldZ);
             crystalCount += 1;
           }
           continue;
@@ -533,7 +558,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(0.16 + this.random() * 0.12, reedHeight, 0.16 + this.random() * 0.12);
             _matrix.compose(_position, _quaternion, _scale);
-            reeds.setMatrixAt(reedCount, _matrix);
+            reeds.add(_matrix, worldX, worldZ);
             reedCount += 1;
             continue;
           }
@@ -546,7 +571,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(sporeScale, sporeScale, sporeScale);
             _matrix.compose(_position, _quaternion, _scale);
-            spores.setMatrixAt(sporeCount, _matrix);
+            spores.add(_matrix, worldX, worldZ);
             sporeCount += 1;
             this.glowPoints.push({
               kind: 'spore', res: 'tear', amount: 1,
@@ -576,7 +601,7 @@ export class Chunk {
               _quaternion.setFromEuler(_euler);
               _scale.set(0.6 + this.random() * 0.9, bh, 0.6 + this.random() * 0.9);
               _matrix.compose(_position, _quaternion, _scale);
-              ruins.setMatrixAt(ruinCount, _matrix);
+              ruins.add(_matrix, bx, bz);
               ruinCount += 1;
             }
             _shapeOffset.set(worldX, height + 0.7, worldZ);
@@ -601,7 +626,7 @@ export class Chunk {
             const shardScale = 0.6 + this.random() * 1.1;
             _scale.set(shardScale, shardScale * (0.5 + this.random() * 0.8), shardScale);
             _matrix.compose(_position, _quaternion, _scale);
-            ruins.setMatrixAt(ruinCount, _matrix);
+            ruins.add(_matrix, worldX, worldZ);
             ruinCount += 1;
           }
           continue;
@@ -623,7 +648,7 @@ export class Chunk {
             _quaternion.setFromEuler(_euler);
             _scale.set(girth, treeHeight, girth);
             _matrix.compose(_position, _quaternion, _scale);
-            trunks.setMatrixAt(trunkCount, _matrix);
+            trunks.add(_matrix, worldX, worldZ);
             trunkCount += 1;
 
             _position.set(0, 1, 0).applyMatrix4(_matrix);
@@ -637,11 +662,14 @@ export class Chunk {
                 _position.y - c * crownRadius * 0.35,
                 _position.z + Math.sin(crownAngle) * crownSpread,
               );
-              _euler.set(this.random() * 2, this.random() * 2, this.random() * 2);
+              // Крона стоит «на ногах» (потёки свисают вниз): лёгкий крен + рыскание.
+              // Три вызова random() сохранены — детерминизм мира не сдвигается.
+              const tiltA = this.random(); const yawC = this.random(); const tiltB = this.random();
+              _euler.set((tiltA - 0.5) * 0.35, yawC * Math.PI * 3, (tiltB - 0.5) * 0.35);
               _quaternion.setFromEuler(_euler);
               _scale.set(crownRadius, crownRadius * (0.8 + this.random() * 0.4), crownRadius);
               _matrix.compose(_crownPosition, _quaternion, _scale);
-              crowns.setMatrixAt(crownCount, _matrix);
+              crowns.add(_matrix, _crownPosition.x, _crownPosition.z);
               crownCount += 1;
             }
 
@@ -664,8 +692,7 @@ export class Chunk {
           _quaternion.setFromEuler(_euler);
           _scale.set(scale * (0.85 + this.random() * 0.35), scale, scale * (0.85 + this.random() * 0.35));
           _matrix.compose(_position, _quaternion, _scale);
-          stems.setMatrixAt(mushroomCount, _matrix);
-          caps.setMatrixAt(mushroomCount, _matrix);
+          mushrooms.add(_matrix, worldX, worldZ);
           mushroomCount += 1;
 
           this._addStaticCylinder(
@@ -714,7 +741,7 @@ export class Chunk {
           _quaternion.setFromEuler(_euler);
           _scale.set(widthX, spikeHeight, widthZ);
           _matrix.compose(_position, _quaternion, _scale);
-          spikes.setMatrixAt(spikeCount, _matrix);
+          spikes.add(_matrix, worldX, worldZ);
           spikeCount += 1;
 
           this._addStaticCylinder(
@@ -735,7 +762,7 @@ export class Chunk {
           const shardScale = 0.5 + this.random() * 0.9;
           _scale.set(shardScale, shardScale, shardScale);
           _matrix.compose(_position, _quaternion, _scale);
-          shards.setMatrixAt(shardCount, _matrix);
+          shards.add(_matrix, worldX, worldZ);
           shardCount += 1;
 
           _shapeOffset.set(worldX, height + 0.18 * shardScale, worldZ);
@@ -747,18 +774,9 @@ export class Chunk {
       }
     }
 
-    this._commitInstancedMesh(spikes, spikeCount, 'Stone spikes');
-    this._commitInstancedMesh(stems, mushroomCount, 'Mushroom stems');
-    this._commitInstancedMesh(caps, mushroomCount, 'Mushroom caps');
-    this._commitInstancedMesh(shards, shardCount, 'Bone shards');
-    this._commitInstancedMesh(trunks, trunkCount, 'Weeping trees');
-    this._commitInstancedMesh(crowns, crownCount, 'Blood crowns');
-    this._commitInstancedMesh(gears, gearCount, 'Buried gears');
-    this._commitInstancedMesh(pipes, pipeCount, 'Rusted pipes');
-    this._commitInstancedMesh(crystals, crystalCount, 'Crystal druse');
-    this._commitInstancedMesh(reeds, reedCount, 'Dream reeds');
-    this._commitInstancedMesh(spores, sporeCount, 'Spore lights');
-    this._commitInstancedMesh(ruins, ruinCount, 'Ash ruins');
+    for (const batch of [spikes, mushrooms, shards, trunks, crowns, gears, pipes, crystals, reeds, spores, ruins]) {
+      this._commitPropBatch(batch);
+    }
     this._commitInstancedMesh(cards, cardCount, 'Card bridges');
     if (cardCount > 0) {
       this.cardMesh = cards;
@@ -773,24 +791,13 @@ export class Chunk {
    * пирамида-крыша + труба + дверь, все геометрии общие (unitBox/roofCone).
    */
   _buildCrookedHouse(x, groundY, z) {
-    const { geometries, materials } = this.shared;
     const house = new THREE.Group();
     house.name = 'Crooked house';
-
-    const body = new THREE.Mesh(geometries.unitBox, materials.houseWall);
-    body.scale.set(3.4, 2.6, 3.0);
-    body.position.y = 1.3;
-    const roof = new THREE.Mesh(geometries.roofCone, materials.houseRoof);
-    roof.scale.set(4.4, 2.2, 4.0);
-    roof.position.y = 3.7;
-    roof.rotation.y = Math.PI / 4;
-    const chimney = new THREE.Mesh(geometries.unitBox, materials.houseRoof);
-    chimney.scale.set(0.5, 1.5, 0.5);
-    chimney.position.set(1.0, 4.1, -0.6);
-    const door = new THREE.Mesh(geometries.unitBox, materials.houseRoof);
-    door.scale.set(0.9, 1.6, 0.12);
-    door.position.set(0, 0.8, 1.52);
-    house.add(body, roof, chimney, door);
+    // Модель — src/world/props.js: фахверк, светящиеся окна со ставнями,
+    // двускатная крыша, кривая труба, фонарь и вывеска-червонец у двери.
+    for (const layer of this.shared.props.house[0]) {
+      house.add(new THREE.Mesh(layer.geometry, layer.material));
+    }
 
     const growsDown = this.random() < 0.25;
     const yaw = this.random() * Math.PI * 2;
@@ -815,11 +822,14 @@ export class Chunk {
    * main.js вскрывает через ChunkManager.openChest -> breakChest.
    */
   _buildChestCage(x, groundY, z) {
-    const { geometries, materials } = this.shared;
+    const { props, materials } = this.shared;
     const group = new THREE.Group();
     group.name = 'Chest cage';
-    const cage = new THREE.Mesh(geometries.cage, materials.cage);
-    const heart = new THREE.Mesh(geometries.cageHeart, materials.cageHeart);
+    // Купольная клетка с ларцом, замком и цепями (одна геометрия — её
+    // материал подменяется при вскрытии) + сердце-приманка отдельно.
+    const cage = new THREE.Mesh(props.cageGeometry, materials.cage);
+    const heart = new THREE.Mesh(props.cageHeartGeometry, materials.cageHeart);
+    heart.position.y = 0.1;
     group.add(cage, heart);
     group.position.set(x, groundY + 0.62, z);
     group.rotation.y = this.random() * Math.PI * 2;
@@ -930,24 +940,17 @@ export class Chunk {
    * стекло и glow-точка kind:'mirror'.
    */
   _buildGreatMirror(x, groundY, z) {
-    const { geometries, materials } = this.shared;
     const mirror = new THREE.Group();
     mirror.name = 'Great Mirror';
     const cardinal = this.random() < 0.5;
     mirror.rotation.y = cardinal ? 0 : Math.PI / 2;
     mirror.position.set(x, groundY, z);
 
-    const base = new THREE.Mesh(geometries.mirrorBase, materials.mirrorFrame);
-    base.position.y = 0.2;
-    const leftPillar = new THREE.Mesh(geometries.mirrorPillar, materials.mirrorFrame);
-    leftPillar.position.set(-1.65, 2.6, 0);
-    const rightPillar = new THREE.Mesh(geometries.mirrorPillar, materials.mirrorFrame);
-    rightPillar.position.set(1.65, 2.6, 0);
-    const lintel = new THREE.Mesh(geometries.mirrorLintel, materials.mirrorFrame);
-    lintel.position.y = 5.0;
-    const glass = new THREE.Mesh(geometries.mirrorGlass, materials.mirror);
-    glass.position.y = 2.65;
-    mirror.add(base, leftPillar, rightPillar, lintel, glass);
+    // Модель — src/world/props.js: ступени со свечами, витые колонны,
+    // стрельчатая арка с розеткой-витражом, корона, треснувшее стекло.
+    for (const layer of this.shared.props.mirror[0]) {
+      mirror.add(new THREE.Mesh(layer.geometry, layer.material));
+    }
     this.group.add(mirror);
 
     const size = cardinal ? [4.2, 5.4, 1.2] : [1.2, 5.4, 4.2];
@@ -980,6 +983,20 @@ export class Chunk {
       this.cardMesh.setMatrixAt(i, _matrix);
     }
     this.cardMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Пачка пропсов -> InstancedMesh на каждый слой каждого непустого варианта. */
+  _commitPropBatch(batch) {
+    for (let v = 0; v < batch.variants.length; v += 1) {
+      const data = batch.buffers[v];
+      const count = data.length / 16;
+      if (count === 0) continue;
+      for (const layer of batch.variants[v]) {
+        const mesh = new THREE.InstancedMesh(layer.geometry, layer.material, count);
+        mesh.instanceMatrix.array.set(data);
+        this._commitInstancedMesh(mesh, count, batch.name);
+      }
+    }
   }
 
   /** Финализация InstancedMesh: усечённый count, bounding sphere для culling'а. */

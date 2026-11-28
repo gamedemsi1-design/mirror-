@@ -20,6 +20,10 @@
 import * as THREE from 'three';
 import { EnemyNPC } from './NPC.js';
 import { FinalQueenNPC } from './NewNPC.js';
+import {
+  buildDungeonPortal, buildDungeonPillar, buildDungeonTorch, buildDungeonThrone,
+  buildSecretChest, buildLever,
+} from './world/structures.js';
 
 // ------------------------------------------------------------------------------
 // РЕЕСТР ПОДЗЕМЕЛИЙ
@@ -153,6 +157,19 @@ export class DungeonSystem {
     this._torchGeo = new THREE.OctahedronGeometry(0.16, 0);
     this._portalRingGeo = new THREE.TorusGeometry(1.35, 0.12, 5, 12);
     this._portalVeilGeo = new THREE.CircleGeometry(1.15, 10);
+    // Модели построек подземелий: шаблон на (вид, подземелье), дальше clone()
+    // делит геометрию и общие vertex-color материалы — повторный вход бесплатен.
+    this._templates = new Map();
+  }
+
+  _structure(kind, def, build) {
+    const key = `${kind}_${def.id}`;
+    let template = this._templates.get(key);
+    if (!template) {
+      template = build(this.engine, def);
+      this._templates.set(key, template);
+    }
+    return template.clone();
   }
 
   // ---------------------------------------------------------------------------
@@ -182,27 +199,18 @@ export class DungeonSystem {
     const group = new THREE.Group();
     group.position.set(x, y, z);
     group.scale.setScalar(scale);
-    const ring = new THREE.Mesh(
-      this._portalRingGeo,
-      new THREE.MeshLambertMaterial({ color: def.trim, emissive: def.trim, emissiveIntensity: 0.55, flatShading: true }),
-    );
-    this.engine.applyPS1Effect(ring.material);
-    ring.position.y = 1.75;
+    // Каменные стрельчатые врата с рунами и жаровнями.
+    const gate = this._structure('portal', def, buildDungeonPortal);
+    // Пелена-проход внутри арки (вытянутый диск под стрельчатый проём).
     const veil = new THREE.Mesh(
       this._portalVeilGeo,
       new THREE.MeshBasicMaterial({ color: def.trim, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
     );
-    veil.position.y = 1.75;
-    const plinth = new THREE.Mesh(
-      this._unitBox,
-      new THREE.MeshLambertMaterial({ color: def.floor, flatShading: true }),
-    );
-    this.engine.applyPS1Effect(plinth.material);
-    plinth.scale.set(2.6, 0.4, 1.1);
-    plinth.position.y = 0.2;
+    veil.position.y = 2.1;
+    veil.scale.set(0.86, 1.55, 1);
     const light = new THREE.PointLight(def.light, 7, 9, 2);
     light.position.y = 2.0;
-    group.add(ring, veil, plinth, light);
+    group.add(gate, veil, light);
     return group;
   }
 
@@ -309,8 +317,9 @@ export class DungeonSystem {
     for (const body of active.bodies) this.engine.physicsWorld.removeBody(body);
     this.engine.scene.remove(active.group);
     active.group.traverse((object) => {
-      // Геометрии общие (поля this._*Geo) — dispose только материалам входа.
-      object.material?.dispose?.();
+      // Геометрии общие (поля this._*Geo, шаблоны построек) — dispose только
+      // материалам входа; общие vertex-color материалы построек не трогаем.
+      if (!object.material?.userData?.shared) object.material?.dispose?.();
     });
 
     player.abyssLimit = -10;
@@ -390,9 +399,9 @@ export class DungeonSystem {
   }
 
   _torch(x, y, z, def, withLight = false) {
-    const mote = new THREE.Mesh(this._torchGeo, new THREE.MeshBasicMaterial({ color: def.trim }));
-    mote.position.set(x, y + 1.7, z);
-    this.active.group.add(mote);
+    const torch = this._structure('torch', def, buildDungeonTorch);
+    torch.position.set(x, y, z);
+    this.active.group.add(torch);
     if (withLight) {
       const light = new THREE.PointLight(def.light, 210, 34, 2);
       light.position.set(x, y + 2.6, z);
@@ -400,10 +409,11 @@ export class DungeonSystem {
     }
   }
 
-  _pillar(x, y, z, height, material) {
-    const mesh = new THREE.Mesh(this._pillarGeo, material);
+  _pillar(x, y, z, height, material, def = this.active.def) {
+    // Модель единичной высоты с опорой в 0 — растягиваем на высоту зала.
+    const mesh = this._structure('pillar', def, buildDungeonPillar);
     mesh.scale.set(1, height, 1);
-    mesh.position.set(x, y + height / 2, z);
+    mesh.position.set(x, y, z);
     this.active.group.add(mesh);
     const body = this.engine.addStaticBox({ x, y: y + height / 2, z }, { x: 1, y: height, z: 1 });
     this.active.bodies.push(body);
@@ -499,8 +509,12 @@ export class DungeonSystem {
     this._torch(bx + 10, by, bz - 39, def);
 
     // «Трон» босса: платформа + спинка. Для финального — розовое стекло.
-    this._box(bx, by + 0.3, bz - 48, 6, 0.6, 4, trimMat);
-    this._box(bx, by + 2.2, bz - 50.4, 4, 4, 0.8, wallMat);
+    // Коллайдеры прежние (платформа 6x0.6x4 + спинка 4x4x0.8), визуал — модель.
+    this._box(bx, by + 0.3, bz - 48, 6, 0.6, 4, trimMat).visible = false;
+    this._box(bx, by + 2.2, bz - 50.4, 4, 4, 0.8, wallMat).visible = false;
+    const throne = this._structure('throne', def, buildDungeonThrone);
+    throne.position.set(bx, by, bz - 48);
+    this.active.group.add(throne);
 
     // Декоративные руны на полу: MeshBasic ромбы, общие геометрии.
     const runeMat = new THREE.MeshBasicMaterial({ color: def.trim, transparent: true, opacity: 0.5, depthWrite: false });
@@ -551,11 +565,15 @@ export class DungeonSystem {
     const leverX = bx - 8;
     const leverZ = nz - 4;
     const leverGroup = new THREE.Group();
-    const leverBase = new THREE.Mesh(this._unitBox, wallMat);
-    leverBase.scale.set(0.5, 0.9, 0.28);
-    const leverHandle = new THREE.Mesh(this._unitBox, trimMat);
-    leverHandle.scale.set(0.12, 0.62, 0.12);
-    leverHandle.position.set(0, 0.55, 0);
+    const leverKey = `lever_${def.id}`;
+    if (!this._templates.has(leverKey)) this._templates.set(leverKey, buildLever(this.engine, def));
+    const lever = this._templates.get(leverKey);
+    const leverBase = lever.base.clone();
+    const leverHandle = new THREE.Group();
+    const handleModel = lever.handle.clone();
+    handleModel.position.y = 0.31; // ручка вращается от основания
+    leverHandle.add(handleModel);
+    leverHandle.position.set(0, 0.3, 0.1);
     leverHandle.rotation.z = 0.5;
     leverGroup.add(leverBase, leverHandle);
     leverGroup.position.set(leverX, by + 0.75, leverZ);
@@ -563,13 +581,10 @@ export class DungeonSystem {
 
     // Груда тайника: ларец с крышкой из материала отделки.
     const chestGroup = new THREE.Group();
-    const chestBody = new THREE.Mesh(this._unitBox, trimMat);
-    chestBody.scale.set(1.25, 0.62, 0.85);
-    chestBody.position.y = 0.31;
-    const chestLid = new THREE.Mesh(this._unitBox, wallMat);
-    chestLid.scale.set(1.35, 0.22, 0.95);
-    chestLid.position.y = 0.73;
-    chestGroup.add(chestBody, chestLid);
+    const chestModel = this._structure('secretChest', def, buildSecretChest);
+    chestModel.scale.setScalar(1.35);
+    chestModel.rotation.y = -Math.PI / 2; // замком к проёму (на запад)
+    chestGroup.add(chestModel);
     chestGroup.position.set(bx + 12.2, by, nz);
     chestGroup.visible = !alreadyLooted;
     this.active.group.add(chestGroup);

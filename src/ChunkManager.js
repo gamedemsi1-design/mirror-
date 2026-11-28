@@ -23,7 +23,8 @@
 // рекомпиляций нет.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createWorldMaterials } from './world/materials.js';
+import { createPropLibrary, disposePropLibrary } from './world/props.js';
 import { TerrainSampler } from './Noise.js';
 import { Chunk } from './Chunk.js';
 
@@ -519,8 +520,9 @@ export class ChunkManager {
     for (const light of this._lightPool) this.engine.scene.remove(light);
     this._lightPool.length = 0;
 
-    const { geometries, materials, textures } = this.shared;
+    const { geometries, materials, textures, props } = this.shared;
     for (const key in geometries) geometries[key].dispose();
+    disposePropLibrary(props);
     for (const key in materials) materials[key].dispose();
     for (const key in textures) textures[key].dispose();
   }
@@ -676,291 +678,25 @@ export class ChunkManager {
    * дёргает ни компиляцию шейдеров, ни загрузку текстур.
    */
   _createSharedAssets(worldSeed, chunkSize, segments) {
-    // Земля: тёмный камень с прожилками гнили. Крупный рисунок делают vertex
-    // colors (шахматные клетки, болота) — текстуре достаточно микродетали.
-    const groundTexture = this.engine.createPixelTexture(32, 32, (ctx, width, height) => {
-      ctx.fillStyle = '#4a3c52';
-      ctx.fillRect(0, 0, width, height);
-      for (let y = 0; y < height; y += 2) {
-        for (let x = 0; x < width; x += 2) {
-          const tone = 58 + Math.floor(((x * 7 + y * 13 + worldSeed) % 23) - 11);
-          ctx.fillStyle = `rgb(${tone + 14}, ${tone}, ${tone + 20})`;
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-      ctx.fillStyle = 'rgba(20, 40, 18, 0.5)';
-      for (let i = 0; i < 14; i += 1) {
-        ctx.fillRect((i * 89) % width, (i * 53) % height, 2 + (i % 4), 1);
-      }
-    }, { repeat: true });
-    groundTexture.repeat.set(chunkSize / 4, chunkSize / 4);
-
-    const capTexture = this.engine.createPixelTexture(16, 16, (ctx, width, height) => {
-      ctx.fillStyle = '#6b2a83';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#c76cf3';
-      ctx.fillRect(2, 2, 3, 3);
-      ctx.fillRect(10, 3, 2, 2);
-      ctx.fillRect(6, 8, 3, 3);
-      ctx.fillStyle = '#baff72';
-      ctx.fillRect(4, 11, 2, 2);
-      ctx.fillRect(13, 9, 1, 2);
-    }, { repeat: true });
-
-    // МОСТЫ ИЗ КАРТ: рубашка «бубнового туза» — грязно-белое поле, грубый
-    // красный ромб в центре, тёмная кайма. 32x48, nearest-фильтр: с двух
-    // метров пиксели читаются как потёртая печать.
-    const cardTexture = this.engine.createPixelTexture(32, 48, (ctx, width, height) => {
-      // БАГ-ФИКС №36: поле ВОЗВРАЩЕНО к слоновой кости #ddd4c2 — №22 пережал
-      // затемнение, и мост стал блекло-желтоватым. Засвет же шёл не от базы,
-      // а от эмиссии материала и резания плит друг друга (№22): их фикс живёт
-      // отдельно, поэтому честная яркая карта снова безопасна.
-      ctx.fillStyle = '#ddd4c2';
-      ctx.fillRect(0, 0, width, height);
-      // потёртости поля
-      ctx.fillStyle = '#c4b8a2';
-      for (let i = 0; i < 26; i += 1) {
-        ctx.fillRect((i * 89) % width, (i * 53) % height, 1 + (i % 3), 1);
-      }
-      // грубый ромб из горизонтальных полос
-      ctx.fillStyle = '#a3232e';
-      const cx = width / 2;
-      const cy = height / 2;
-      for (let row = -9; row <= 9; row += 1) {
-        const half = Math.max(1, 9 - Math.abs(row));
-        ctx.fillRect(cx - half, cy + row, half * 2, 1);
-      }
-      // кайма
-      ctx.fillStyle = '#6e5a4c';
-      ctx.fillRect(0, 0, width, 2);
-      ctx.fillRect(0, height - 2, width, 2);
-      ctx.fillRect(0, 0, 2, height);
-      ctx.fillRect(width - 2, 0, 2, height);
-    });
-
-    const materials = {
-      ground: new THREE.MeshLambertMaterial({
-        map: groundTexture,
-        vertexColors: true,
-        flatShading: true, // грани рельефа читаются как рубленый PSX-ландшафт
-      }),
-      spike: new THREE.MeshLambertMaterial({ color: 0x5b4a66, flatShading: true }),
-      stem: new THREE.MeshLambertMaterial({ color: 0xadbb93, flatShading: true }),
-      cap: new THREE.MeshStandardMaterial({
-        map: capTexture,
-        color: 0xef8cff,
-        emissive: 0x8f25b8,
-        // >= 1.2, чтобы шляпки пробивали линейный bloom-threshold 0.85 из Engine.js.
-        emissiveIntensity: 1.5,
-        roughness: 0.8,
-        flatShading: true,
-      }),
-      shard: new THREE.MeshLambertMaterial({ color: 0xd6c6a3, flatShading: true }),
-      // Игральная карта: лёгкая эмиссия, чтобы мост читался над чёрной бездной
-      // даже там, куда не дотягиваются точечные огни.
-      // БАГ-ФИКС №36: color-множитель обратно в белый (№22 им и «желтил»
-      // карты); противозасвет держится на срезанной вдвое эмиссии №22 —
-      // именно она, а не база текстуры, давала горячий блик под солнцем.
-      card: new THREE.MeshLambertMaterial({
-        map: cardTexture,
-        color: 0xffffff,
-        emissive: 0x161013,
-        flatShading: true,
-      }),
-      // Великое Зеркало: то же псевдоотражающее стекло, что в старой тюрьме —
-      // metalness + emissive вместо дорогого RT-отражения. Яркая эмиссия
-      // пробивает bloom-порог: зеркала видно издалека, как маяки.
-      mirror: new THREE.MeshStandardMaterial({
-        color: 0xa4b9ef,
-        emissive: 0x4a2f8f,
-        emissiveIntensity: 1.35,
-        metalness: 0.92,
-        roughness: 0.18,
-        flatShading: true,
-      }),
-      mirrorFrame: new THREE.MeshLambertMaterial({ color: 0x2b2f3a, flatShading: true }),
-
-      // --- СПРИНТ 3: БИОМЫ ---
-      // Плачущий Лес: угольные стволы и кровавые кроны. Лёгкая эмиссия крон
-      // подкармливает bloom — лес светится изнутри, как открытая рана.
-      treeTrunk: new THREE.MeshLambertMaterial({ color: 0x241418, flatShading: true }),
-      treeCrown: new THREE.MeshStandardMaterial({
-        color: 0x8f1622,
-        emissive: 0x5a0a12,
-        emissiveIntensity: 0.55,
-        roughness: 0.85,
-        flatShading: true,
-      }),
-      // Кладбище Часов: мёртвая латунь и ржавое железо.
-      gear: new THREE.MeshLambertMaterial({ color: 0x8a6a3c, flatShading: true }),
-      pipe: new THREE.MeshLambertMaterial({ color: 0x5d4a3d, flatShading: true }),
-      // Перекошенный Дом: выцветшая штукатурка и чернильная крыша.
-      houseWall: new THREE.MeshLambertMaterial({ color: 0xb3a48e, flatShading: true }),
-      houseRoof: new THREE.MeshLambertMaterial({ color: 0x3a2450, flatShading: true }),
-      // Сундук-клетка: живая — ржавое железо; вскрытая — обгорелый лом.
-      cage: new THREE.MeshLambertMaterial({ color: 0x6e4a38, flatShading: true }),
-      cageBroken: new THREE.MeshLambertMaterial({ color: 0x141010, wireframe: true, flatShading: true }),
-      // «Сердце» клетки: светящаяся приманка, гаснет при вскрытии.
-      cageHeart: new THREE.MeshBasicMaterial({ color: 0xffd9f2 }),
-
-      // --- RPG: НОВЫЕ БИОМЫ ---
-      // Кристальная Пустошь: ледяное стекло со слабым свечением (bloom-маяки).
-      crystal: new THREE.MeshStandardMaterial({
-        color: 0xbfe6ff,
-        emissive: 0x2f5f9f,
-        emissiveIntensity: 0.85,
-        roughness: 0.15,
-        metalness: 0.35,
-        flatShading: true,
-      }),
-      // Болото Забытых Снов: тёмный тростник.
-      reed: new THREE.MeshLambertMaterial({ color: 0x1d3a22, flatShading: true }),
-      // Светящаяся спора: самосветящийся MeshBasic — видно за десятки метров.
-      sporeGlow: new THREE.MeshBasicMaterial({ color: 0xb6ffa9 }),
-      // Пепельная Пустошь: чернёный камень руин.
-      ruin: new THREE.MeshLambertMaterial({ color: 0x2b2628, flatShading: true }),
-    };
-    for (const key in materials) this.engine.applyPS1Effect(materials[key]);
-
-    // Базовые геометрии декораций — ЕДИНИЧНОГО размера с опорой в y=0:
-    // весь разброс форм задаётся per-instance матрицами.
-    const spikeGeometry = new THREE.ConeGeometry(0.45, 1, 5);
-    spikeGeometry.translate(0, 0.5, 0);
-    const stemGeometry = new THREE.CylinderGeometry(0.16, 0.28, 1, 6);
-    stemGeometry.translate(0, 0.5, 0);
-    // Шляпка заранее поднята на высоту ножки (y=1): одна матрица на обе части.
-    // БАГ-ФИКС №37: шляпка ЗАКРЫТА снизу. Купол был открытым полушарием, и при
-    // взгляде снизу-вверх задние грани отсекались — гриб выглядел прозрачной
-    // «пустой миской». В геометрию вплавлен диск-пластинка нормалью вниз
-    // (волосок ниже ободка — без z-борьбы): снизу читается низ шляпки, силуэт
-    // сверху не изменился, материал и инстансы не тронуты.
-    const domeGeometry = new THREE.SphereGeometry(0.62, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
-    domeGeometry.translate(0, 1, 0);
-    const gillsGeometry = new THREE.CircleGeometry(0.615, 8);
-    gillsGeometry.rotateX(Math.PI / 2); // нормалью строго вниз
-    gillsGeometry.translate(0, 0.998, 0);
-    const capGeometry = new THREE.BufferGeometry();
-    {
-      const attrs = ['position', 'normal', 'uv'];
-      for (const name of attrs) {
-        const A = domeGeometry.attributes[name];
-        const B = gillsGeometry.attributes[name];
-        const arr = new Float32Array(A.array.length + B.array.length);
-        arr.set(A.array, 0);
-        arr.set(B.array, A.array.length);
-        capGeometry.setAttribute(name, new THREE.BufferAttribute(arr, A.itemSize));
-      }
-      const ia = domeGeometry.index.array;
-      const ib = gillsGeometry.index.array;
-      const idx = new Uint16Array(ia.length + ib.length);
-      idx.set(ia, 0);
-      const offset = domeGeometry.attributes.position.count;
-      for (let i = 0; i < ib.length; i += 1) idx[ia.length + i] = ib[i] + offset;
-      capGeometry.setIndex(new THREE.BufferAttribute(idx, 1));
-      domeGeometry.dispose();
-      gillsGeometry.dispose();
-    }
-    const shardGeometry = new THREE.ConeGeometry(0.11, 0.7, 4);
-    shardGeometry.translate(0, 0.35, 0);
+    // Материалы/текстуры — src/world/materials.js; модели пропсов —
+    // src/world/props.js (вертексные цвета, варианты, слои свечения).
+    const { textures, materials } = createWorldMaterials(this.engine, { worldSeed, chunkSize });
+    const props = createPropLibrary(materials);
 
     // Карта-мост: увеличена до 3.2 x 5.0 (was 2.5 x 4.0) — посадочная площадка,
     // на которую реально попасть с прыжка даже при PSX-дрожи камеры.
     const cardGeometry = new THREE.BoxGeometry(3.2, 0.12, 5.0);
 
-    // Великое Зеркало: все части — общие геометрии, сами меши собираются в
-    // Chunk._buildGreatMirror(). Благодаря этому dispose() чанка не обязан
-    // трогать геометрию зеркал — ей владеет менеджер.
-    const mirrorGlassGeometry = new THREE.BoxGeometry(2.6, 4.4, 0.18);
-    const mirrorPillarGeometry = new THREE.BoxGeometry(0.4, 5.2, 0.5);
-    const mirrorLintelGeometry = new THREE.BoxGeometry(3.7, 0.5, 0.55);
-    const mirrorBaseGeometry = new THREE.BoxGeometry(4.2, 0.45, 1.8);
-
-    // --- СПРИНТ 3: ПЛАЧУЩИЙ ЛЕС ---
-    // Ствол ЕДИНИЧНОЙ высоты с опорой в y=0 и лёгким изломом (кривые деревья
-    // получаются per-instance масштабом + наклоном, геометрия одна).
-    const treeTrunkGeometry = new THREE.CylinderGeometry(0.15, 0.25, 1, 5);
-    treeTrunkGeometry.translate(0, 0.5, 0);
-    // Крона — гранёный «сгусток крови», позиция задаётся своей матрицей.
-    const treeCrownGeometry = new THREE.IcosahedronGeometry(1, 0);
-
-    // --- СПРИНТ 3: КЛАДБИЩЕ ЧАСОВ ---
-    // Шестерня СРАЗУ С ЗУБЬЯМИ: диск + 8 кубов мержатся в ОДНУ геометрию
-    // (mergeGeometries) => все шестерни мира — один InstancedMesh, один draw call.
-    // Диск повёрнут в вертикальную плоскость: ось вращения смотрит по Z.
-    const gearParts = [];
-    const gearDisc = new THREE.CylinderGeometry(1, 1, 0.24, 10);
-    gearDisc.rotateX(Math.PI / 2);
-    gearParts.push(gearDisc);
-    for (let t = 0; t < 8; t += 1) {
-      const angle = (t / 8) * Math.PI * 2;
-      const tooth = new THREE.BoxGeometry(0.3, 0.3, 0.26);
-      tooth.translate(Math.cos(angle) * 1.08, Math.sin(angle) * 1.08, 0);
-      gearParts.push(tooth);
-    }
-    const gearGeometry = mergeGeometries(gearParts);
-    for (const part of gearParts) part.dispose(); // временные части больше не нужны
-    const pipeGeometry = new THREE.CylinderGeometry(0.32, 0.32, 1, 7);
-    pipeGeometry.translate(0, 0.5, 0);
-
-    // --- СПРИНТ 3: ДОМА И КЛЕТКИ ---
-    // Дом собирается из единичных примитивов per-house масштабом.
-    const unitBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const roofConeGeometry = new THREE.ConeGeometry(0.7, 1, 4); // 4 грани: пирамида-крыша
-    roofConeGeometry.rotateY(Math.PI / 4);
-    // Клетка тоже мержится в одну геометрию: рама (12 рёбер) + 6 прутьев.
-    const cageParts = [];
-    const cageEdge = [
-      [0, -0.55, 0, 1.2, 0.1, 1.2], [0, 0.55, 0, 1.2, 0.1, 1.2], // пол и крыша
-    ];
-    for (const [px, py, pz, sx, sy, sz] of cageEdge) {
-      const slab = new THREE.BoxGeometry(sx, sy, sz);
-      slab.translate(px, py, pz);
-      cageParts.push(slab);
-    }
-    for (const [bx, bz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0]]) {
-      const bar = new THREE.BoxGeometry(0.09, 1.1, 0.09);
-      bar.translate(bx, 0, bz);
-      cageParts.push(bar);
-    }
-    const cageGeometry = mergeGeometries(cageParts);
-    for (const part of cageParts) part.dispose();
-    const cageHeartGeometry = new THREE.IcosahedronGeometry(0.22, 0);
-
-    // --- RPG: геометрии новых биомов ---
-    // Кристалл: вытянутый по Y октаэдр с опорой низом в землю (центр у 0.5).
-    const crystalGeometry = new THREE.OctahedronGeometry(0.6, 0);
-    crystalGeometry.scale(1, 1.9, 1);
-    crystalGeometry.translate(0, 1.05, 0);
-    // Спора: мелкий гранёный шарик-светляк.
-    const sporeGeometry = new THREE.IcosahedronGeometry(0.5, 0);
-
     return {
       worldSeed,
       chunkSize,
       segments,
-      textures: { ground: groundTexture, cap: capTexture, card: cardTexture },
+      textures,
       materials,
-      geometries: {
-        spike: spikeGeometry,
-        stem: stemGeometry,
-        cap: capGeometry,
-        shard: shardGeometry,
-        card: cardGeometry,
-        mirrorGlass: mirrorGlassGeometry,
-        mirrorPillar: mirrorPillarGeometry,
-        mirrorLintel: mirrorLintelGeometry,
-        mirrorBase: mirrorBaseGeometry,
-        treeTrunk: treeTrunkGeometry,
-        treeCrown: treeCrownGeometry,
-        gear: gearGeometry,
-        pipe: pipeGeometry,
-        unitBox: unitBoxGeometry,
-        roofCone: roofConeGeometry,
-        cage: cageGeometry,
-        cageHeart: cageHeartGeometry,
-        crystal: crystalGeometry,
-        spore: sporeGeometry,
-      },
+      geometries: { card: cardGeometry },
+      // Модели пропсов: { mushroom: [вариант: [слой {geometry, material}]] ... }.
+      // Ими владеет менеджер — dispose() чанка их не трогает.
+      props,
     };
   }
 }

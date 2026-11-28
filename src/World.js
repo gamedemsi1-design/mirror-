@@ -19,6 +19,11 @@ import { makeSeededRandom } from './Noise.js';
 // П.7: цвет клинка и имя предмета для дропнутого оружия (правило двух оружий —
 // заменённый клинок не пропадает, а падает под ноги светящимся сюртуком).
 import { ITEMS, WEAPON_TINTS } from './Player.js';
+import {
+  buildForge, buildAlchemy, buildClockwork, buildAltar, buildHaven, buildLandmarkChest,
+  buildPuzzleColumn, buildPuzzleFrame, buildUmbrellaShelter, buildMotherSilicon, buildWitchHut,
+  buildEmberFort, buildWeepingRotunda, buildClockCourt,
+} from './world/structures.js';
 
 // Половина стороны куба, в котором живут кочующие частицы вокруг игрока.
 const MOTE_RANGE = 22;
@@ -378,17 +383,7 @@ export class World {
 
   _buildForgeVisual(spot) {
     const group = this._stationBase(spot.x, spot.y, spot.z, 0xff7043);
-    const dark = new THREE.MeshLambertMaterial({ color: 0x3a3238, flatShading: true });
-    const hot = new THREE.MeshBasicMaterial({ color: 0xff9552 });
-    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.5), dark);
-    anvil.position.y = 0.55;
-    const anvilBase = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.4), dark);
-    anvilBase.position.y = 0.27;
-    const coals = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), hot);
-    coals.position.set(1.1, 0.15, 0.3);
-    const anvilTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.42), dark);
-    anvilTop.position.y = 0.9;
-    group.add(anvil, anvilBase, coals, anvilTop);
+    group.add(buildForge(this.engine));
     this.group.add(group);
     // КОЛЛИЗИЯ: наковальня с рабочим местом — осязаемый блок.
     this._addStaticBox(spot.x, spot.y + 0.62, spot.z, 1.5, 1.25, 0.62);
@@ -398,20 +393,7 @@ export class World {
 
   _buildAlchemyVisual(spot) {
     const group = this._stationBase(spot.x, spot.y, spot.z, 0x7dffa0, 0x86ffa4);
-    const wood = new THREE.MeshLambertMaterial({ color: 0x4a3524, flatShading: true });
-    const glassG = new THREE.MeshBasicMaterial({ color: 0x8dffb0 });
-    const glassV = new THREE.MeshBasicMaterial({ color: 0xcfa6ff });
-    const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 0.9), wood);
-    table.position.y = 0.85;
-    const legA = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), wood);
-    legA.position.set(-0.75, 0.42, -0.35);
-    const legB = legA.clone();
-    legB.position.set(0.75, 0.42, 0.35);
-    const flask1 = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 5), glassG);
-    flask1.position.set(-0.4, 1.15, 0);
-    const flask2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), glassV);
-    flask2.position.set(0.35, 1.08, 0.1);
-    group.add(table, legA, legB, flask1, flask2);
+    group.add(buildAlchemy(this.engine));
     this.group.add(group);
     // КОЛЛИЗИЯ: стол целиком.
     this._addStaticBox(spot.x, spot.y + 0.48, spot.z, 1.75, 0.96, 0.95);
@@ -420,17 +402,7 @@ export class World {
 
   _buildClockworkVisual(spot) {
     const group = this._stationBase(spot.x, spot.y, spot.z, 0xd8a75f, 0xe8b25f);
-    const brass = new THREE.MeshLambertMaterial({ color: 0x97793f, flatShading: true });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x57493a, flatShading: true });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 6), dark);
-    pedestal.position.y = 0.45;
-    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 10), brass);
-    dial.rotation.z = Math.PI / 2;
-    dial.rotation.x = Math.PI / 2;
-    dial.position.set(0, 1.25, 0);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.03), new THREE.MeshBasicMaterial({ color: 0xff5a4a }));
-    hand.position.set(0, 1.25, -0.08);
-    group.add(pedestal, dial, hand);
+    group.add(buildClockwork(this.engine));
     this.group.add(group);
     // КОЛЛИЗИЯ: механизм с постаментом.
     this._addStaticBox(spot.x, spot.y + 0.75, spot.z, 1.1, 1.5, 1.1);
@@ -439,16 +411,10 @@ export class World {
 
   _buildAltarVisual(spot) {
     const group = this._stationBase(spot.x, spot.y, spot.z, 0xffb7d2, 0xff9ad2);
-    const stone = new THREE.MeshLambertMaterial({ color: 0x4b3c50, flatShading: true });
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 1.1), stone);
-    slab.position.y = 0.5;
-    const pillarA = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.4, 0.35), stone);
-    pillarA.position.set(-0.7, 0.7, 0);
-    const pillarB = pillarA.clone();
-    pillarB.position.x = 0.7;
-    const heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0xff9ad2 }));
-    heart.position.y = 1.55;
-    group.add(slab, pillarA, pillarB, heart);
+    const altar = buildAltar(this.engine);
+    group.add(altar);
+    // Парящее сердце Королевы медленно вращается (см. update()).
+    if (altar.userData.spinner) (this._spinners ??= []).push(altar.userData.spinner);
     this.group.add(group);
     // КОЛЛИЗИЯ: плита с колоннами одним блоком.
     this._addStaticBox(spot.x, spot.y + 0.72, spot.z, 1.9, 1.45, 1.2);
@@ -471,8 +437,6 @@ export class World {
       ['shrineTruth', 'truth', 0xd2ff9a],
     ];
     const angles = [Math.PI / 4, (3 * Math.PI) / 4, (7 * Math.PI) / 4];
-    const stoneMat = new THREE.MeshLambertMaterial({ color: 0x3f3648, flatShading: true });
-    const columnGeo = new THREE.BoxGeometry(0.55, 1.25, 0.55);
     const plateGeo = new THREE.BoxGeometry(0.95, 1.05, 0.08);
     const step = Math.PI / 4;
 
@@ -492,8 +456,7 @@ export class World {
 
         const group = new THREE.Group();
         group.position.set(ground.x, ground.y, ground.z);
-        const column = new THREE.Mesh(columnGeo, stoneMat);
-        column.position.y = 0.62;
+        const column = buildPuzzleColumn(this.engine, tint);
         const head = new THREE.Group();
         head.position.y = 1.62;
         head.rotation.y = state * step;
@@ -501,7 +464,7 @@ export class World {
           color: 0xcfd8e6, emissive: tint, emissiveIntensity: 0.35, flatShading: true,
         }));
         plate.position.z = 0.12;
-        head.add(plate);
+        head.add(buildPuzzleFrame(this.engine), plate);
         group.add(column, head);
         this.group.add(group);
         this._addStaticBox(ground.x, ground.y + 0.9, ground.z, 0.62, 1.8, 0.62);
@@ -940,6 +903,7 @@ export class World {
     this._updateAbyssSea(playerPosition, biomeId);
     this._updateSkyWonders(playerPosition, biomeId, delta);
     this._updateQuestBeacon();
+    if (this._spinners) for (const s of this._spinners) s.rotation.y += delta * 0.9;
 
     // 3) Ядовитые мошки.
     if (this.motes) {
@@ -1587,19 +1551,8 @@ export class World {
   /** Мини-сундук для достопримечательностей: ларец + сердце в клетке стиля. */
   _buildLandmarkChest(ground, biomeId) {
     const atmo = BIOME_ATMO[biomeId] ?? BIOME_ATMO[0];
-    const group = new THREE.Group();
+    const group = buildLandmarkChest(this.engine, atmo.groundD ?? atmo.sea, atmo.sea);
     group.position.set(ground.x, ground.y, ground.z);
-    const wood = new THREE.MeshLambertMaterial({ color: 0x4a3524, flatShading: true });
-    const trim = new THREE.MeshBasicMaterial({ color: atmo.groundD ?? atmo.sea });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.6), wood);
-    base.position.y = 0.35;
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.22, 0.64), wood);
-    lid.position.y = 0.7;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.1, 0.2), trim);
-    band.position.y = 0.58;
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshBasicMaterial({ color: atmo.sea }));
-    gem.position.set(0, 0.62, 0.33);
-    group.add(base, lid, band, gem);
     this.group.add(group);
     // КОЛЛИЗИЯ: ларец — осязаемый ящик, а не призрак.
     this._addStaticBox(ground.x, ground.y + 0.42, ground.z, 1.0, 0.85, 0.72);
@@ -1608,25 +1561,11 @@ export class World {
 
   /** Очаг-передышка: кострище с вечным угольком (визуал; логика сна — haven). */
   _buildHavenVisual(ground) {
-    const group = new THREE.Group();
+    const group = buildHaven(this.engine);
     group.position.set(ground.x, ground.y, ground.z);
-    const stone = new THREE.MeshLambertMaterial({ color: 0x3c3244, flatShading: true });
-    const ember = new THREE.MeshBasicMaterial({ color: 0xffb46b });
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2;
-      const rock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.2), stone);
-      rock.position.set(Math.cos(a) * 0.55, 0.08, Math.sin(a) * 0.55);
-      rock.rotation.y = a;
-      group.add(rock);
-    }
-    const coal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), ember);
-    coal.position.y = 0.14;
-    const logA = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 5), stone);
-    logA.rotation.z = Math.PI / 2; logA.rotation.y = 0.5; logA.position.y = 0.12;
-    const logB = logA.clone(); logB.rotation.y = -0.6;
     const light = new THREE.PointLight(0xffa05a, 5, 6, 2);
     light.position.y = 0.7;
-    group.add(coal, logA, logB, light);
+    group.add(light);
     this.group.add(group);
     // КОЛЛИЗИЯ: кострище — низкий невысокий брус; ступить на него можно,
     // насквозь пройти — нет. Уютное место отдыха перестало быть призрачным.
@@ -1636,153 +1575,52 @@ export class World {
 
   // --- Строители достопримечательностей (Lambert, копеечные по геометрии) ---
 
+  /** addBox(x, y, z, w, h, d) в локальных координатах постройки -> статичный бокс. */
+  _landmarkBoxer(p) {
+    if (!p) return null;
+    return (x, y, z, w, h, d) => this._addStaticBox(p.x + x, p.y + y, p.z + z, w, h, d);
+  }
+
   _bUmbrellaShelter(g, p) {
-    const pole = new THREE.MeshLambertMaterial({ color: 0x5a4a6a, flatShading: true });
-    const cloth = new THREE.MeshLambertMaterial({ color: 0x8a3a9a, flatShading: true, side: THREE.DoubleSide });
-    for (let i = 0; i < 5; i += 1) {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      const h = 2.2 + this.random() * 1.6;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 5), pole);
-      stem.position.set(Math.cos(a) * 2.2, h / 2, Math.sin(a) * 2.2);
-      stem.rotation.z = (this.random() - 0.5) * 0.3;
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.0 + this.random() * 0.5, 0.5, 7), cloth);
-      canopy.position.set(stem.position.x, h + 0.2, stem.position.z);
-      g.add(stem, canopy);
-      // КОЛЛИЗИЯ: каждый «ствол-зонт» тонкий, но существенный.
-      if (p) this._addStaticBox(p.x + stem.position.x, p.y + h / 2, p.z + stem.position.z, 0.24, h, 0.24);
-    }
-    const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.1, 10), new THREE.MeshLambertMaterial({ color: 0x352a40, flatShading: true }));
-    mat.position.y = 0.05;
-    g.add(mat);
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildUmbrellaShelter(this.engine, () => this.random(), this._landmarkBoxer(p)));
   }
 
   _bMotherSilicon(g, p) {
-    const body = new THREE.MeshLambertMaterial({ color: 0x7aa8c8, flatShading: true, emissive: 0x2a4a6a, emissiveIntensity: 0.3 });
-    const glowM = new THREE.MeshBasicMaterial({ color: 0xd8f4ff });
-    const mother = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), body);
-    mother.position.y = 3.4;
-    g.add(mother);
-    // КОЛЛИЗИЯ: монолит Матки — главный блок постройки.
-    // БАГ-ФИКС №4: октаэдр r=2.6 (полуширина 2.6 м), а бокс был 3.1x3.1 —
-    // игрок доходил до середины грани «внутри камня». Ширина приведена
-    // к визуалу (4.8x4.8: чуть щедрый срез кристалла).
-    if (p) this._addStaticBox(p.x, p.y + 2.9, p.z, 4.8, 5.8, 4.8);
-    for (let i = 0; i < 5; i += 1) {
-      const a = (i / 5) * Math.PI * 2;
-      const child = new THREE.Mesh(new THREE.OctahedronGeometry(0.5 + this.random() * 0.4, 0), glowM);
-      child.position.set(Math.cos(a) * 3.2, 0.8 + this.random() * 0.8, Math.sin(a) * 3.2);
-      g.add(child);
-    }
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildMotherSilicon(this.engine, () => this.random(), this._landmarkBoxer(p)));
     const light = new THREE.PointLight(0x9ad2ff, 8, 14, 2);
     light.position.y = 3.5;
     g.add(light);
   }
 
   _bWitchHut(g, p) {
-    const wood = new THREE.MeshLambertMaterial({ color: 0x2e2418, flatShading: true });
-    const roofM = new THREE.MeshLambertMaterial({ color: 0x3d5a34, flatShading: true });
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, 1.6, 7), new THREE.MeshLambertMaterial({ color: 0x27401f, flatShading: true }));
-    ped.position.y = 0.8;
-    const hut = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.7, 2.0), wood);
-    hut.position.y = 2.45;
-    // КОЛЛИЗИИ: пьедестал и сама избушка (до неё можно докрутиться камерой).
-    if (p) {
-      this._addStaticBox(p.x, p.y + 0.8, p.z, 2.5, 1.6, 2.5);
-      this._addStaticBox(p.x, p.y + 2.45, p.z, 2.4, 1.7, 2.0);
-    }
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 4), roofM);
-    roof.position.y = 3.95;
-    roof.rotation.y = Math.PI / 4;
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.06), new THREE.MeshBasicMaterial({ color: 0xaaff8a }));
-    win.position.set(0.6, 2.4, 1.02);
-    const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 1.4, 5), wood);
-    legA.position.set(-0.9, 0.9, 0.6); legA.rotation.z = 0.5;
-    const legB = legA.clone(); legB.position.set(0.9, 0.9, -0.5); legB.rotation.z = -0.4;
-    g.add(ped, hut, roof, win, legA, legB);
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildWitchHut(this.engine, () => this.random(), this._landmarkBoxer(p)));
     const light = new THREE.PointLight(0x8aff6a, 5, 9, 2);
     light.position.y = 2.6;
     g.add(light);
   }
 
   _bEmberFort(g, p) {
-    const dark = new THREE.MeshLambertMaterial({ color: 0x241a1c, flatShading: true });
-    const emberM = new THREE.MeshBasicMaterial({ color: 0xff8a4a });
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.4, 0.5), dark);
-    wall.position.y = 0.7;
-    const wall2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 3.4), dark);
-    wall2.position.set(-2.0, 0.6, -1.3);
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 1.1), dark);
-    tower.position.set(1.7, 1.7, -1.6);
-    const tower2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, 0.8), dark);
-    tower2.position.set(-1.9, 1.1, 1.0);
-    g.add(wall, wall2, tower, tower2);
-    // КОЛЛИЗИИ: стены и башни форта — каждому блоку по телу.
-    if (p) {
-      this._addStaticBox(p.x + 0, p.y + 0.7, p.z + 0, 4.4, 1.4, 0.5);
-      this._addStaticBox(p.x - 2.0, p.y + 0.6, p.z - 1.3, 0.5, 1.2, 3.4);
-      this._addStaticBox(p.x + 1.7, p.y + 1.7, p.z - 1.6, 1.1, 3.4, 1.1);
-      this._addStaticBox(p.x - 1.9, p.y + 1.1, p.z + 1.0, 0.8, 2.2, 0.8);
-    }
-    for (let i = 0; i < 6; i += 1) {
-      const emberWin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.05), emberM);
-      emberWin.position.set(1.7 + (this.random() - 0.5) * 0.8, 0.6 + this.random() * 2.6, -1.03);
-      g.add(emberWin);
-    }
-    const brazier = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), emberM);
-    brazier.position.set(0, 0.35, 0.4);
-    g.add(brazier);
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildEmberFort(this.engine, () => this.random(), this._landmarkBoxer(p)));
     const light = new THREE.PointLight(0xff8a4a, 7, 12, 2);
     light.position.y = 1.6;
     g.add(light);
   }
 
   _bWeepingRotunda(g, p) {
-    const stone = new THREE.MeshLambertMaterial({ color: 0x39524a, flatShading: true });
-    const tearM = new THREE.MeshBasicMaterial({ color: 0x9affd8 });
-    for (let i = 0; i < 7; i += 1) {
-      const a = (i / 7) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.8, 6), stone);
-      col.position.set(Math.cos(a) * 2.6, 1.4, Math.sin(a) * 2.6);
-      g.add(col);
-      // КОЛЛИЗИЯ: колонна.
-      if (p) this._addStaticBox(p.x + col.position.x, p.y + 1.4, p.z + col.position.z, 0.55, 2.8, 0.55);
-    }
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.28, 6, 18, Math.PI), stone);
-    arch.position.y = 2.8;
-    arch.rotation.z = 0;
-    g.add(arch);
-    const tearFount = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 6), tearM);
-    tearFount.position.y = 0.8;
-    tearFount.rotation.x = Math.PI;
-    g.add(tearFount);
-    // КОЛЛИЗИЯ: купель слёз в центре ротонды.
-    if (p) this._addStaticBox(p.x, p.y + 0.5, p.z, 0.85, 1.0, 0.85);
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildWeepingRotunda(this.engine, () => this.random(), this._landmarkBoxer(p)));
     const light = new THREE.PointLight(0x7affe0, 6, 11, 2);
     light.position.y = 2.4;
     g.add(light);
   }
 
   _bClockCourt(g, p) {
-    const brass = new THREE.MeshLambertMaterial({ color: 0x8a6a3a, flatShading: true, emissive: 0x54381e, emissiveIntensity: 0.25 });
-    const glowM = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-    for (let i = 0; i < 4; i += 1) {
-      const a = (i / 4) * Math.PI * 2 + 0.3;
-      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.14, 12), brass);
-      dial.position.set(Math.cos(a) * 2.4, 0.4 + (i % 2) * 0.8, Math.sin(a) * 2.4);
-      dial.rotation.x = Math.PI / 2 + (this.random() - 0.5) * 0.7;
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.05), glowM);
-      hand.position.copy(dial.position);
-      hand.rotation.z = this.random() * Math.PI;
-      g.add(dial, hand);
-      // КОЛЛИЗИЯ: вкопанный циферблат — массивная плита.
-      if (p) this._addStaticBox(p.x + dial.position.x, p.y + 0.35 + (i % 2) * 0.4, p.z + dial.position.z, 1.5, 0.9, 1.5);
-    }
-    const broken = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 1.6), brass);
-    broken.position.y = 0.55;
-    broken.rotation.z = 0.28;
-    g.add(broken);
-    // КОЛЛИЗИЯ: разбитый корпус курантов.
-    if (p) this._addStaticBox(p.x, p.y + 0.55, p.z, 1.7, 1.1, 1.7);
+    // rand() вызывается в прежнем порядке — сид мира не сдвигается.
+    g.add(buildClockCourt(this.engine, () => this.random(), this._landmarkBoxer(p)));
     const light = new THREE.PointLight(0xffd27a, 6, 11, 2);
     light.position.y = 1.8;
     g.add(light);

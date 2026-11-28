@@ -5,6 +5,8 @@
 // читают один и тот же aim vector.
 
 import * as THREE from 'three';
+import { buildCharacter } from './characters/index.js';
+import { HERO_COAT_HEX } from './characters/hero.js';
 import * as CANNON from 'cannon-es';
 import { CollisionGroups } from './Engine.js';
 import { computeModifiers } from './Skills.js';
@@ -2802,11 +2804,15 @@ export class Player {
 
   _createPlayerVisual() {
     const root = new THREE.Group();
-    const coat = this._makeTrackedMaterial(0x3b5165);
-    const leather = this._makeTrackedMaterial(0x76534b);
-    const skin = this._makeTrackedMaterial(0xc5a28a);
-    const steel = this._makeTrackedMaterial(0xa4b6bf);
-    const magicEye = new THREE.MeshBasicMaterial({ color: 0xbef579 });
+    // МОДЕЛЬ ГЕРОЯ — characters/hero.js: капюшон, полы плаща, кандалы с
+    // цепью, фонарь, зеркальный осколок за спиной. Все её материалы идут в
+    // _visualMaterials (hurt-flash), а четыре «именных» — плащ/кожа/кожа
+    // рук/сталь — отдаются обратно, чтобы экипировка могла их перекрашивать.
+    const hero = buildCharacter('hero', {
+      engine: this.engine,
+      track: (material) => this._visualMaterials.push(material),
+    });
+    const { coat, leather, steel } = hero.materials;
 
     // Ссылки для updateEquipmentVisuals(): смена экипировки перекрашивает и
     // пересобирает существующие материалы, а не создаёт новые (PS1-эффект и
@@ -2814,7 +2820,7 @@ export class Player {
     this._coatMaterial = coat;
     this._leatherMaterial = leather;
     this._steelMaterial = steel;
-    this._coatBaseHex = 0x3b5165;
+    this._coatBaseHex = HERO_COAT_HEX;
 
     const shadowTexture = this.engine.createPixelTexture(16, 16, (ctx) => {
       ctx.clearRect(0, 0, 16, 16);
@@ -2837,63 +2843,21 @@ export class Player {
     this.shadow.position.y = 0.012;
     root.add(this.shadow);
 
-    const boots = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.92, 5), leather);
-    boots.position.y = 0.46;
-    root.add(boots);
-    const coatBody = new THREE.Mesh(new THREE.ConeGeometry(0.66, 1.2, 5), coat);
-    coatBody.position.y = 0.96;
-    coatBody.rotation.y = Math.PI / 5;
-    root.add(coatBody);
-    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.07, 4, 6), leather);
-    belt.rotation.x = Math.PI / 2;
-    belt.position.y = 0.85;
-    root.add(belt);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 6, 5), skin);
-    head.position.y = 1.73;
-    root.add(head);
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.47, 6), coat);
-    hood.position.y = 1.96;
-    root.add(hood);
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.035), magicEye);
-    eye.position.set(0.1, 1.72, -0.285);
-    root.add(eye);
-
-    this.leftLeg = new THREE.Group();
-    this.rightLeg = new THREE.Group();
-    this.leftLeg.position.set(-0.18, 0.56, 0);
-    this.rightLeg.position.set(0.18, 0.56, 0);
-    const leftShin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.65, 0.24), leather);
-    leftShin.position.y = -0.32;
-    const rightShin = leftShin.clone();
-    this.leftLeg.add(leftShin);
-    this.rightLeg.add(rightShin);
-    root.add(this.leftLeg, this.rightLeg);
-
-    this.freeArm = new THREE.Group();
-    this.freeArm.position.set(-0.48, 1.37, 0);
-    const freeArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.68, 0.22), coat);
-    freeArmMesh.position.y = -0.31;
-    this.freeArm.add(freeArmMesh);
-    root.add(this.freeArm);
-
-    this.weaponPivot = new THREE.Group();
-    this.weaponPivot.position.set(0.49, 1.38, -0.03);
-    this.weaponPivot.rotation.set(-0.35, 0.14, 0.12);
+    root.add(hero.root);
+    this.headAnchor = hero.rig.head;
+    this.leftLeg = hero.rig.leftLeg;
+    this.rightLeg = hero.rig.rightLeg;
+    this.freeArm = hero.rig.freeArm;
+    this.weaponPivot = hero.rig.weaponPivot;
     // Рука хранится отдельно: weaponPivot.clear() при смене оружия снимает всё,
     // и руку нужно вернуть на место вместе с новой моделью.
-    this._swordArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.22), coat);
-    this._swordArm.position.y = -0.32;
+    this._swordArm = hero.rig.swordArm;
 
     // Сборку самого оружия делает updateEquipmentVisuals(): она же вызывается
     // при каждой смене экипировки из инвентаря. Модели кэшируются в
     // this._weaponModels — геометрия строится один раз за игру.
     this.updateEquipmentVisuals();
-    root.add(this.weaponPivot);
-
-    const lantern = new THREE.PointLight(0x9cbf6a, 1.12, 3.8, 2);
-    lantern.position.set(-0.32, 1.1, -0.2);
-    root.add(lantern);
+    this.lantern = hero.rig.lantern;
     return root;
   }
 

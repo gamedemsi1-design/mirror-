@@ -1,0 +1,77 @@
+<!-- FILE: characters.html — галерея 3D-персонажей «Пустошей Зазеркалья» -->
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Персонажи — Пустоши Зазеркалья</title>
+    <style>
+      :root { --ink: #e9d8ff; --dim: #9b86b8; --line: #6b3fa0; --bg: #0b0612; --panel: rgba(24, 12, 40, 0.86); }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+        font-family: "Courier New", ui-monospace, monospace; overflow: hidden; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+      .vignette { position: fixed; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse at center, transparent 45%, rgba(5, 0, 12, 0.85) 100%); }
+      .scan { position: fixed; inset: 0; pointer-events: none; opacity: 0.18;
+        background: repeating-linear-gradient(0deg, rgba(0,0,0,0.6) 0 1px, transparent 1px 3px); }
+      aside { position: fixed; top: 16px; left: 16px; bottom: 16px; width: 270px; padding: 14px 12px;
+        background: var(--panel); border: 1px solid var(--line); box-shadow: 0 0 24px rgba(140, 70, 220, 0.25);
+        overflow-y: auto; }
+      aside h1 { font-size: 15px; letter-spacing: 3px; margin: 0 0 2px; }
+      aside .eyebrow { font-size: 9px; letter-spacing: 2px; color: var(--dim); margin-bottom: 12px; }
+      aside h2 { font-size: 10px; letter-spacing: 3px; color: var(--dim); margin: 14px 0 6px;
+        border-bottom: 1px solid rgba(107, 63, 160, 0.5); padding-bottom: 3px; }
+      aside button.item { display: block; width: 100%; text-align: left; padding: 5px 8px; margin: 2px 0;
+        background: transparent; color: var(--ink); border: 1px solid transparent; font: inherit; font-size: 13px; cursor: pointer; }
+      aside button.item:hover { border-color: rgba(178, 107, 255, 0.5); }
+      aside button.item.active { background: rgba(107, 63, 160, 0.45); border-color: #b26bff; }
+      #info { position: fixed; right: 16px; bottom: 16px; width: 360px; padding: 14px 16px;
+        background: var(--panel); border: 1px solid var(--line); }
+      #info h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: 2px; }
+      #info p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; color: #d4c2ee; }
+      #info .meta { font-size: 10px; color: var(--dim); letter-spacing: 1px; margin-bottom: 10px; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .row button { flex: 1 1 auto; padding: 6px 8px; background: rgba(60, 30, 95, 0.7); color: var(--ink);
+        border: 1px solid var(--line); font: inherit; font-size: 11px; letter-spacing: 1px; cursor: pointer; }
+      .row button:hover { border-color: #b26bff; }
+      .row button.on { background: #5b2d8f; border-color: #d7a8ff; }
+      #hint { position: fixed; top: 16px; right: 16px; font-size: 10px; color: var(--dim); letter-spacing: 1px;
+        background: var(--panel); border: 1px solid var(--line); padding: 6px 10px; }
+      a.back { color: var(--dim); font-size: 10px; letter-spacing: 1px; }
+      body.clean aside, body.clean #info, body.clean #hint { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div class="vignette"></div>
+    <div class="scan"></div>
+    <aside>
+      <h1>ПЕРСОНАЖИ</h1>
+      <div class="eyebrow">LOOKING-GLASS WASTES // 3D</div>
+      <a class="back" href="/">← В ИГРУ</a>
+      <div id="list"></div>
+    </aside>
+    <section id="info">
+      <h3 id="name">—</h3>
+      <div class="meta" id="meta">—</div>
+      <p id="blurb">—</p>
+      <div class="row" id="anim-row">
+        <button data-anim="idle">ПОКОЙ</button>
+        <button data-anim="walk">ШАГ</button>
+        <button data-anim="attack">УДАР</button>
+      </div>
+      <div class="row">
+        <button id="btn-spin">ВРАЩЕНИЕ</button>
+        <button id="btn-pixel">ПИКСЕЛИ</button>
+        <button id="btn-lineup">ВСЕ В РЯД</button>
+      </div>
+      <div class="row">
+        <button id="btn-glb">СКАЧАТЬ .GLB</button>
+      </div>
+    </section>
+    <div id="hint">МЫШЬ — ВРАЩАТЬ · КОЛЕСО — ЗУМ</div>
+    <script type="module" src="/src/gallery.js"></script>
+  </body>
+</html>

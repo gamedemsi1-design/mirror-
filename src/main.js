@@ -740,7 +740,7 @@ player.onInteractableUsed = (entry) => {
         position: { x: entry.x, y: entry.y + 0.8, z: entry.z },
         onMessage: toast,
         variant: {
-          health: 85, damage: 15, speed: 3.25, scale: 0.8,
+          model: 'mimic', health: 85, damage: 15, speed: 3.25, scale: 0.8,
           tint: { cloth: 0x6b4a12, armor: 0x8a6b2a, skin: 0x3a2410, rust: 0xc9a24a },
         },
       });
@@ -1020,6 +1020,7 @@ player.onSummonAlly = () => {
     onMessage: toast,
     variant: {
       ally: true,
+      model: 'mirror_ally',
       health: boosted ? 140 : 90,
       damage: boosted ? 18 : 12,
       speed: 3.2,
@@ -1293,7 +1294,7 @@ function updateWorldNPCs(delta) {
         position: spawn,
         onMessage: toast,
         variant: {
-          health: 96, damage: 15, speed: 3.0,
+          model: 'card_guard', health: 96, damage: 15, speed: 3.0,
           tint: { cloth: 0xe8e0d0, armor: 0xc21830, skin: 0xf6e8ff, rust: 0x14101c, eye: 0xff2e63 },
         },
       });
@@ -1612,6 +1613,7 @@ function updateDynamicEvents(delta) {
         name: 'Караванный налётчик',
         position: { x: solid.x, y: solid.y + 0.6, z: solid.z },
         onMessage: toast,
+        variant: { model: 'raider' },
       });
       wireEnemy(enemy);
       activeEnemies.push(enemy);
@@ -1763,7 +1765,7 @@ function startCourtHunt() {
       position: { x, y, z },
       onMessage: toast,
       variant: {
-        health: 120, damage: 20, speed: 3.1, scale: 1.06,
+        model: 'hound', health: 120, damage: 20, speed: 3.1, scale: 1.06,
         tint: { cloth: 0x8f2432, armor: 0xb03a2a, skin: 0xcaa08a, rust: 0x5a1a20 },
       },
     });

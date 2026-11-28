@@ -38,8 +38,8 @@ export const DUNGEONS = [
     light: 0x7dffa0,
     gateHint: null,
     intro: 'Колодец дышит спорами. Вода здесь помнит чужие сны.',
-    mobs: { count: 4, name: 'Топяная караульная', health: 84, damage: 14, speed: 2.5, tint: { cloth: 0x1d3a22, armor: 0x2f4a33, skin: 0x8aa08a, rust: 0x36502a, eye: 0x8dffb0 } },
-    boss: { key: 'bog_idol', name: 'Топяной Идол', health: 240, damage: 19, speed: 2.25, scale: 1.75, tint: { cloth: 0x24402a, armor: 0x3f5c3a, skin: 0x9fb89b, rust: 0x2c4426, eye: 0xb6ffa9 } },
+    mobs: { count: 4, name: 'Топяная караульная', model: 'bog_guard', health: 84, damage: 14, speed: 2.5, tint: { cloth: 0x1d3a22, armor: 0x2f4a33, skin: 0x8aa08a, rust: 0x36502a, eye: 0x8dffb0 } },
+    boss: { key: 'bog_idol', model: 'bog_idol', name: 'Топяной Идол', health: 240, damage: 19, speed: 2.25, scale: 1.75, tint: { cloth: 0x24402a, armor: 0x3f5c3a, skin: 0x9fb89b, rust: 0x2c4426, eye: 0xb6ffa9 } },
     reward: { item: 'heart_bog', page: 'page4', resources: { tear: 3, heart: 1 } },
     rewardNote: 'Сердце Топи бьётся в твоём кармане медленнее твоего.',
   },
@@ -55,8 +55,8 @@ export const DUNGEONS = [
     light: 0xe8b25f,
     gateHint: null,
     intro: 'Тиканье стен сбивается с пульса. Время тут хоронили вдоль и поперёк.',
-    mobs: { count: 5, name: 'Заводной могильщик', health: 88, damage: 15, speed: 2.7, tint: { cloth: 0x57493a, armor: 0x97793f, skin: 0xcabfa4, rust: 0x6b5326, eye: 0xffd166 } },
-        boss: { key: 'clock_face', name: 'Часовой Лик', health: 260, damage: 21, speed: 2.45, scale: 1.8, tint: { cloth: 0x3f352a, armor: 0x8a6a3c, skin: 0xd8cba8, rust: 0x57421e, eye: 0x59f2d6 } },
+    mobs: { count: 5, name: 'Заводной могильщик', model: 'gravedigger', health: 88, damage: 15, speed: 2.7, tint: { cloth: 0x57493a, armor: 0x97793f, skin: 0xcabfa4, rust: 0x6b5326, eye: 0xffd166 } },
+        boss: { key: 'clock_face', model: 'clock_face', name: 'Часовой Лик', health: 260, damage: 21, speed: 2.45, scale: 1.8, tint: { cloth: 0x3f352a, armor: 0x8a6a3c, skin: 0xd8cba8, rust: 0x57421e, eye: 0x59f2d6 } },
     reward: { item: 'wheel_fate', page: 'page3', resources: { gears: 5 } },
     rewardNote: 'Колесо судьбы перестало считать твоё время. Теперь оно считает чужое.',
   },
@@ -72,8 +72,8 @@ export const DUNGEONS = [
     light: 0xcfc4d8,
     gateHint: null,
     intro: 'Обитель сгорела задумчиво. Пепел продолжает проповедь.',
-    mobs: { count: 5, name: 'Пепельный послушник', health: 96, damage: 16, speed: 2.8, tint: { cloth: 0x3a3438, armor: 0x4b4348, skin: 0x9a93a8, rust: 0x2f2a2e, eye: 0xff9552 } },
-    boss: { key: 'ash_knight', name: 'Пепельный Рыцарь', health: 300, damage: 23, speed: 2.6, scale: 1.9, tint: { cloth: 0x241f23, armor: 0x554b52, skin: 0xb8a8b0, rust: 0x3a3338, eye: 0xff7043 } },
+    mobs: { count: 5, name: 'Пепельный послушник', model: 'ash_acolyte', health: 96, damage: 16, speed: 2.8, tint: { cloth: 0x3a3438, armor: 0x4b4348, skin: 0x9a93a8, rust: 0x2f2a2e, eye: 0xff9552 } },
+    boss: { key: 'ash_knight', model: 'ash_knight', name: 'Пепельный Рыцарь', health: 300, damage: 23, speed: 2.6, scale: 1.9, tint: { cloth: 0x241f23, armor: 0x554b52, skin: 0xb8a8b0, rust: 0x3a3338, eye: 0xff7043 } },
     reward: { items: ['ash_crown', 'mirror_wings'], resources: { ash: 6, blood: 3 } },
     rewardNote: 'Корона пепла лёгкая. Города, из которого она, — тоже нет.',
   },
@@ -89,8 +89,8 @@ export const DUNGEONS = [
     light: 0x86c8ff,
     gateHint: null,
     intro: 'Залы отражают тебя с опозданием. Одно из отражений уже у трона.',
-    mobs: { count: 5, name: 'Гранёный часовой', health: 104, damage: 17, speed: 2.55, tint: { cloth: 0x2f5372, armor: 0x5c82a8, skin: 0xbfe6ff, rust: 0x274a66, eye: 0xcaeaff } },
-    boss: { key: 'prism_golem', name: 'Призматический Голем', health: 340, damage: 25, speed: 2.3, scale: 2.0, tint: { cloth: 0x33587a, armor: 0x7499c2, skin: 0xd6f0ff, rust: 0x2b4f6e, eye: 0xaef3ff } },
+    mobs: { count: 5, name: 'Гранёный часовой', model: 'crystal_sentinel', health: 104, damage: 17, speed: 2.55, tint: { cloth: 0x2f5372, armor: 0x5c82a8, skin: 0xbfe6ff, rust: 0x274a66, eye: 0xcaeaff } },
+    boss: { key: 'prism_golem', model: 'prism_golem', name: 'Призматический Голем', health: 340, damage: 25, speed: 2.3, scale: 2.0, tint: { cloth: 0x33587a, armor: 0x7499c2, skin: 0xd6f0ff, rust: 0x2b4f6e, eye: 0xaef3ff } },
     reward: { item: 'truth_prism', page: 'page7', resources: { crystals: 5 } },
     rewardNote: 'Призма истины показывает удары раньше, чем они придуманы.',
   },
@@ -106,8 +106,8 @@ export const DUNGEONS = [
     light: 0xffb7d2,
     final: true,
     intro: 'Чертог пахнет воском и приговорами. Зеркала здесь отвёрнуты — впервые за партии.',
-    mobs: { count: 4, name: 'Зеркальный гвардеец', health: 120, damage: 18, speed: 2.75, tint: { cloth: 0x6b2340, armor: 0x9a5270, skin: 0xe6d3ac, rust: 0x571c33, eye: 0xff9ad2 } },
-    boss: { key: 'queen', name: 'Королева Зеркал', health: 470, damage: 27, speed: 3.05, scale: 2.2, tint: { cloth: 0x8f1b34, armor: 0xffb7d2, skin: 0xf6e8ff, rust: 0x6b1024, eye: 0xff2e63 } },
+    mobs: { count: 4, name: 'Зеркальный гвардеец', model: 'mirror_guard', health: 120, damage: 18, speed: 2.75, tint: { cloth: 0x6b2340, armor: 0x9a5270, skin: 0xe6d3ac, rust: 0x571c33, eye: 0xff9ad2 } },
+    boss: { key: 'queen', model: 'queen_boss', name: 'Королева Зеркал', health: 470, damage: 27, speed: 3.05, scale: 2.2, tint: { cloth: 0x8f1b34, armor: 0xffb7d2, skin: 0xf6e8ff, rust: 0x6b1024, eye: 0xff2e63 } },
     reward: { resources: { heart: 3, shards: 3 } },
     rewardNote: 'Корона скатилась с головы, уставшей быть первой.',
   },
@@ -741,7 +741,7 @@ export class DungeonSystem {
           damage: def.mobs.damage,
           speed: def.mobs.speed * 1.05,
           tag: `dungeon_${def.id}`,
-          tint: def.mobs.tint,
+          tint: def.mobs.tint, model: def.mobs.model,
         },
       });
       enemy._alerted = true; // пентаграмма воюет открыто
@@ -759,8 +759,9 @@ export class DungeonSystem {
           damage: Math.round(def.mobs.damage * 1.3),
           speed: def.mobs.speed * 1.1,
           scale: 1.4,
+          champion: true, // рога и кровавый нимб поверх модели моба
           tag: `dungeon_${def.id}`,
-          tint: def.mobs.tint,
+          tint: def.mobs.tint, model: def.mobs.model,
         },
       });
       champion._alerted = true;
@@ -785,7 +786,7 @@ export class DungeonSystem {
         onMessage: this.hooks.onMessage,
         variant: {
           health: def.mobs.health, damage: def.mobs.damage, speed: def.mobs.speed,
-          tag: `dungeon_${def.id}`, tint: def.mobs.tint,
+          tag: `dungeon_${def.id}`, tint: def.mobs.tint, model: def.mobs.model,
         },
       });
       this._wire(enemy);
@@ -802,7 +803,7 @@ export class DungeonSystem {
       variant: {
         boss: true, health: def.boss.health, damage: def.boss.damage,
         speed: def.boss.speed, scale: def.boss.scale,
-        tag: `dungeon_${def.id}`, tint: def.boss.tint,
+        tag: `dungeon_${def.id}`, tint: def.boss.tint, model: def.boss.model,
       },
     });
     this._wire(boss);
@@ -824,7 +825,7 @@ export class DungeonSystem {
           variant: {
             health: Math.max(20, Math.round(def.mobs.health * 0.55)),
             damage: def.mobs.damage, speed: def.mobs.speed * 1.06,
-            tag: `dungeon_${def.id}`, tint: def.mobs.tint,
+            tag: `dungeon_${def.id}`, tint: def.mobs.tint, model: def.mobs.model,
           },
         });
         add._bossAdd = true;

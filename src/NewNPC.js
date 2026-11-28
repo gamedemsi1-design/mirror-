@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { HatterNPC } from './NPC.js';
 // П.7: имена «редкости дня» для лотка (циклов нет: Player не тянет NewNPC).
 import { ITEMS } from './Player.js';
+import { CHARACTERS, buildCharacter } from './characters/index.js';
 
 function approachAngle(current, target, maxDelta) {
   let delta = (target - current + Math.PI) % (Math.PI * 2) - Math.PI;
@@ -93,263 +94,14 @@ function glow(engine, hex) {
 }
 
 function buildModel(engine, model, options = {}) {
+  // ЖИТЕЛИ — из библиотеки персонажей (characters/friends.js). Святыни —
+  // не персонажи, а реликвии: их простая сборка осталась здесь.
+  if (model !== 'shrine' && CHARACTERS[model]) {
+    const character = buildCharacter(model, { engine });
+    return { root: character.root, animate: character.animate };
+  }
   const root = new THREE.Group();
   switch (model) {
-    case 'clockmaker': {
-      const brass = mat(engine, 0x8a6a3c);
-      const coat = mat(engine, 0x2f4d55);
-      const bone = mat(engine, 0xcabfa4);
-      for (const x of [-0.13, 0.13]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.9, 5), coat);
-        leg.position.set(x, 0.45, 0);
-        root.add(leg);
-      }
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.1, 6), coat);
-      torso.position.y = 1.25;
-      root.add(torso);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 5), bone);
-      head.position.y = 2.05;
-      root.add(head);
-      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.55, 7), brass);
-      hatCrown.position.y = 2.42;
-      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 8), brass);
-      hatBrim.position.y = 2.18;
-      root.add(hatCrown, hatBrim);
-      // Монокль: светящееся кольцо + «маятник» в руке (анимируется).
-      const monocle = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 4, 8), glow(engine, 0x59f2d6));
-      monocle.position.set(0.12, 2.06, -0.2);
-      root.add(monocle);
-      const pendulum = new THREE.Group();
-      pendulum.position.set(0.42, 1.6, -0.1);
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 3), brass);
-      chain.position.y = -0.25;
-      const bob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), glow(engine, 0xffd27a));
-      bob.position.y = -0.5;
-      pendulum.add(chain, bob);
-      root.add(pendulum);
-      const warm = new THREE.PointLight(0xe8b25f, 1.6, 4.2, 2);
-      warm.position.y = 1.7;
-      root.add(warm);
-      return {
-        root,
-        animate(delta, time) {
-          pendulum.rotation.z = Math.sin(time * 2.4) * 0.42;
-          monocle.rotation.y = time * 0.7;
-        },
-      };
-    }
-
-    case 'wanderer': {
-      const teal = mat(engine, 0x2f5d55);
-      const dark = mat(engine, 0x1c2f33);
-      const skin = mat(engine, 0xbfae90);
-      const body = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 6), teal);
-      body.position.y = 0.8;
-      root.add(body);
-      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 6), dark);
-      hood.position.y = 1.85;
-      root.add(hood);
-      const face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), skin);
-      face.position.set(0, 1.68, -0.1);
-      root.add(face);
-      // посох-подручка с картой-молнией
-      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.8, 5), dark);
-      staff.position.set(0.55, 0.95, 0);
-      root.add(staff);
-      const cardTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.03), glow(engine, 0xffe9a0));
-      cardTop.position.set(0.55, 1.95, 0);
-      root.add(cardTop);
-      const cold = new THREE.PointLight(0x59f2d6, 1.1, 3.4, 2);
-      cold.position.y = 1.4;
-      root.add(cold);
-      return {
-        root,
-        animate(delta, time) {
-          cardTop.rotation.y = time * 1.3;
-        },
-      };
-    }
-
-    case 'gardener': {
-      const coat = mat(engine, 0x33512e);
-      const apron = mat(engine, 0x51345f);
-      const skin = mat(engine, 0x9f8a6e);
-      const flower = glow(engine, 0xff5a7a);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 1.15, 6), coat);
-      body.position.y = 0.85;
-      root.add(body);
-      const apronBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.1), apron);
-      apronBox.position.set(0, 0.75, -0.26);
-      root.add(apronBox);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 5), skin);
-      head.position.y = 1.68;
-      root.add(head);
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.12, 7), mat(engine, 0x8a6a3c));
-      straw.position.y = 1.88;
-      root.add(straw);
-      const bloom = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), flower);
-      bloom.position.set(0.3, 1.98, 0.05);
-      root.add(bloom);
-      // Секатор в правой руке: два скрещённых лезвия-клина.
-      const shears = new THREE.Group();
-      shears.position.set(0.5, 1.0, -0.1);
-      const bladeA = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.5, 4), mat(engine, 0xa4b6bf));
-      bladeA.rotation.z = 0.35;
-      const bladeB = bladeA.clone();
-      bladeB.rotation.z = -0.35;
-      shears.add(bladeA, bladeB);
-      root.add(shears);
-      return {
-        root,
-        animate(delta, time) {
-          shears.rotation.x = Math.sin(time * 1.1) * 0.18;
-          bloom.rotation.y = time * 0.9;
-        },
-      };
-    }
-
-    case 'stone': {
-      const rock = mat(engine, 0x3c343f);
-      const rockOld = mat(engine, 0x2a242e);
-      const eyeMat = glow(engine, 0x8dffb0);
-      const base = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), rock);
-      base.position.y = 0.72;
-      base.scale.set(1.2, 0.95, 1);
-      root.add(base);
-      const mid = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), rockOld);
-      mid.position.set(0.25, 1.35, 0.1);
-      root.add(mid);
-      const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), rock);
-      top.position.set(-0.2, 1.72, -0.1);
-      root.add(top);
-      // Глаза россыпью — камень смотрит сразу во все стороны.
-      const eyes = [];
-      for (let i = 0; i < 5; i += 1) {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 4, 3), eyeMat);
-        eye.position.set(
-          (Math.sin(i * 2.31) * 0.55),
-          0.55 + i * 0.28,
-          -0.55 + Math.cos(i * 1.7) * 0.2,
-        );
-        root.add(eye);
-        eyes.push(eye);
-      }
-      const breath = new THREE.PointLight(0x7dffa0, 1.3, 4, 2);
-      breath.position.y = 1.1;
-      root.add(breath);
-      return {
-        root,
-        animate(delta, time) {
-          eyeMat.color.setHSL(0.35 + Math.sin(time * 0.7) * 0.06, 1, 0.72);
-          breath.intensity = 1.3 + Math.sin(time * 1.9) * 0.4;
-        },
-      };
-    }
-
-    case 'shaman': {
-      const robe = mat(engine, 0x4a2f55);
-      const bone = mat(engine, 0xd8ceac);
-      const capMat = mat(engine, 0x6b2a83);
-      const body = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.45, 6), robe);
-      body.position.y = 0.78;
-      root.add(body);
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), bone);
-      skull.position.y = 1.7;
-      root.add(skull);
-      // Маска-незнакомец + грибная шляпа.
-      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.08), bone);
-      mask.position.set(0, 1.7, -0.18);
-      root.add(mask);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2.2), capMat);
-      cap.position.y = 1.78;
-      root.add(cap);
-      // Пузыри-посох: вместо точки — котелок со спорами.
-      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 4), bone);
-      staff.position.set(-0.5, 0.9, 0);
-      root.add(staff);
-      const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.13, 5, 4), glow(engine, 0x8dffb0));
-      bubble.position.set(-0.5, 1.75, 0);
-      root.add(bubble);
-      return {
-        root,
-        animate(delta, time) {
-          bubble.position.y = 1.75 + Math.sin(time * 2.2) * 0.12;
-          bubble.scale.setScalar(1 + Math.sin(time * 3.1) * 0.15);
-        },
-      };
-    }
-
-    case 'herald': {
-      const white = mat(engine, 0xd9d2c8);
-      const crimson = mat(engine, 0x8f1622);
-      const gold = mat(engine, 0xc9a35f);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 1.3, 6), white);
-      body.position.y = 0.9;
-      root.add(body);
-      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.4), crimson);
-      sash.position.y = 1.1;
-      sash.rotation.z = 0.35;
-      root.add(sash);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 5), white);
-      head.position.y = 1.8;
-      root.add(head);
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 5), crimson);
-      crest.position.y = 2.05;
-      root.add(crest);
-      // Труба гонца: конус рупора в золоте.
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 7), gold);
-      horn.rotation.x = -Math.PI / 2;
-      horn.position.set(0.3, 1.45, -0.35);
-      root.add(horn);
-      const glowLight = new THREE.PointLight(0xffb7d2, 1.4, 4, 2);
-      glowLight.position.y = 1.5;
-      root.add(glowLight);
-      return {
-        root,
-        animate(delta, time) {
-          horn.rotation.y = Math.sin(time * 1.7) * 0.12;
-        },
-      };
-    }
-
-    case 'queen': {
-      const crimson = mat(engine, 0x8f1622);
-      const dark = mat(engine, 0x2b0d16);
-      const skin = mat(engine, 0xe6d3ac);
-      const gold = mat(engine, 0xc9a35f);
-      const gown = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.2, 7), crimson);
-      gown.position.y = 1.1;
-      root.add(gown);
-      const collar = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.55, 6), dark);
-      collar.position.y = 2.25;
-      root.add(collar);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 6, 5), skin);
-      head.position.y = 2.52;
-      root.add(head);
-      // Корона из осколков зеркала.
-      for (let i = 0; i < 4; i += 1) {
-        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3 + (i % 2) * 0.12, 4), gold);
-        tooth.position.set(Math.cos(i * 1.57) * 0.2, 2.85, Math.sin(i * 1.57) * 0.2);
-        root.add(tooth);
-      }
-      const sceptre = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 5), gold);
-      sceptre.position.set(0.55, 1.5, 0);
-      root.add(sceptre);
-      const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), glow(engine, 0xff2b5a));
-      jewel.position.set(0.55, 2.2, 0);
-      root.add(jewel);
-      const aura = new THREE.PointLight(0xff2b5a, 2.6, 7, 2);
-      aura.position.y = 2.0;
-      root.add(aura);
-      return {
-        root,
-        animate(delta, time) {
-          jewel.rotation.y = time * 1.8;
-          aura.intensity = 2.6 + Math.sin(time * 2.6) * 0.7;
-        },
-      };
-    }
-
     case 'shrine': {
       // Святыня: постамент + парящий кристалл-осколок зеркала.
       const stone = mat(engine, 0x4b3c50);
@@ -749,6 +501,9 @@ export class HeraldNPC extends BaseFriendlyNPC {
  * Диалог-наследник HatterNPC, но с особым складом и квестом «Последний Шляпник».
  */
 export class NightHatterNPC extends HatterNPC {
+  /** Облик: синий фрак, бледный цилиндр, фонарь на трости. */
+  _hatterModelKey() { return 'night_hatter'; }
+
   constructor(engine, { position, onMessage }) {
     super(engine, { name: 'Бродячий Шляпник', position, onMessage });
     this.npcKey = 'night_hatter';
@@ -821,6 +576,9 @@ export class NightHatterNPC extends HatterNPC {
  * случайный артефакт за 10 Осколков Памяти, один лот на день.
  */
 export class WanderingTraderNPC extends HatterNPC {
+  /** Облик: короб-рюкзак с товаром, звенящие чашки. */
+  _hatterModelKey() { return 'trader'; }
+
   constructor(engine, { position, onMessage }) {
     super(engine, { name: 'Бродячий Торговец', position, onMessage });
     this.npcKey = 'wandering_trader';
@@ -1144,7 +902,7 @@ export class CrystalSeerNPC extends BaseFriendlyNPC {
   constructor(engine, { position, onMessage }) {
     super(engine, {
       name: 'Кремниевый Провидец', npcKey: 'crystal_seer',
-      position, model: 'clockmaker', options: { onMessage },
+      position, model: 'crystal_seer', options: { onMessage },
     });
   }
 
@@ -1203,7 +961,7 @@ export class BogWitchNPC extends BaseFriendlyNPC {
   constructor(engine, { position, onMessage }) {
     super(engine, {
       name: 'Болотная Ведьма', npcKey: 'bog_witch',
-      position, model: 'shaman', options: { onMessage },
+      position, model: 'bog_witch', options: { onMessage },
     });
   }
 
@@ -1258,7 +1016,7 @@ export class AshenPilgrimNPC extends BaseFriendlyNPC {
   constructor(engine, { position, onMessage }) {
     super(engine, {
       name: 'Пепельный Пилигрим', npcKey: 'ashen_pilgrim',
-      position, model: 'wanderer', options: { onMessage },
+      position, model: 'ashen_pilgrim', options: { onMessage },
     });
   }
 

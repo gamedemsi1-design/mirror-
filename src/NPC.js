@@ -8,6 +8,7 @@ import * as CANNON from 'cannon-es';
 import { CollisionGroups } from './Engine.js';
 import { NG, Difficulty } from './NGPlus.js';
 import { Spring2 } from './Springs.js';
+import { buildCharacter, modelKeyForName } from './characters/index.js';
 
 export class EnemyNPC {
   /**
@@ -430,6 +431,12 @@ export class EnemyNPC {
     this._updateShrink(delta);
     if (this.isAlly) this._updateAllyAnimation(delta);
     else this._updateAnimation(delta, player);
+    // Собственная «жизнь» модели: жующая крышка мимика, маятник Часового
+    // Лика, кадило послушника, нимб Чемпиона (characters/*.js).
+    if (this._modelAnimate) {
+      this._modelTime += delta;
+      this._modelAnimate(delta, this._modelTime);
+    }
     this._updateDamageFlash(delta);
     this._updateSuspicionPing(delta); // п.5: «!» над всматривающимся врагом
   }
@@ -795,13 +802,6 @@ export class EnemyNPC {
 
   _createGuardVisual(variant = null) {
     const root = new THREE.Group();
-    const tint = variant?.tint ?? {};
-    const cloth = this._makeTrackedMaterial(tint.cloth ?? 0x51345f);
-    const armor = this._makeTrackedMaterial(tint.armor ?? 0x627a80);
-    const skin = this._makeTrackedMaterial(tint.skin ?? 0xbca992);
-    const rust = this._makeTrackedMaterial(tint.rust ?? 0x764640);
-    const eye = new THREE.MeshBasicMaterial({ color: tint.eye ?? 0xc6fb79 });
-
     const shadowTexture = this.engine.createPixelTexture(12, 12, (ctx) => {
       ctx.clearRect(0, 0, 12, 12);
       for (let y = 2; y < 10; y += 1) {
@@ -823,64 +823,26 @@ export class EnemyNPC {
     this.shadow.position.y = 0.012;
     root.add(this.shadow);
 
-    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.18, 5), cloth);
-    cloak.position.y = 0.64;
-    cloak.rotation.y = Math.PI / 5;
-    root.add(cloak);
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.65, 0.38), armor);
-    torso.position.y = 1.15;
-    root.add(torso);
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 6, 5), skin);
-    head.position.y = 1.7;
-    root.add(head);
-    const helmet = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.34, 6), armor);
-    helmet.position.y = 1.93;
-    root.add(helmet);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.08), rust);
-    visor.position.set(0, 1.72, -0.25);
-    root.add(visor);
-
-    for (const x of [-0.1, 0.1]) {
-      const glowEye = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.045, 0.03), eye);
-      glowEye.position.set(x, 1.71, -0.295);
-      root.add(glowEye);
-    }
-
-    this.leftLeg = new THREE.Group();
-    this.rightLeg = new THREE.Group();
-    this.leftLeg.position.set(-0.2, 0.64, 0);
-    this.rightLeg.position.set(0.2, 0.64, 0);
-    const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.68, 0.26), rust);
-    leftBoot.position.y = -0.34;
-    const rightBoot = leftBoot.clone();
-    this.leftLeg.add(leftBoot);
-    this.rightLeg.add(rightBoot);
-    root.add(this.leftLeg, this.rightLeg);
-
-    this.leftArm = new THREE.Group();
-    this.leftArm.position.set(-0.49, 1.4, 0);
-    const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.67, 0.2), cloth);
-    leftArmMesh.position.y = -0.3;
-    this.leftArm.add(leftArmMesh);
-    root.add(this.leftArm);
-
-    this.weaponArm = new THREE.Group();
-    this.weaponArm.position.set(0.49, 1.42, 0);
-    this.weaponArm.rotation.set(-0.2, 0, 0.12);
-    const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.7, 0.21), armor);
-    rightArmMesh.position.y = -0.3;
-    this.weaponArm.add(rightArmMesh);
-    const cleaver = new THREE.Group();
-    cleaver.position.set(0.02, -0.67, -0.06);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.65, 5), rust);
-    handle.rotation.z = Math.PI / 2;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.05), armor);
-    blade.position.x = 0.37;
-    cleaver.add(handle, blade);
-    this.weaponArm.add(cleaver);
-    root.add(this.weaponArm);
+    // МОДЕЛЬ ПЕРСОНАЖА: облик берётся из библиотеки characters/ по ключу
+    // variant.model (или по имени NPC). Риг (ноги/руки/оружие) совпадает с
+    // прежним контрактом — анимации шага и удара ниже не менялись. Все
+    // материалы регистрируются в _visualMaterials: hurt-flash работает.
+    const modelKey = variant?.model ?? modelKeyForName(this.name);
+    const model = buildCharacter(modelKey, {
+      engine: this.engine,
+      tint: variant?.tint,
+      champion: variant?.champion === true,
+      track: (material) => this._visualMaterials.push(material),
+    });
+    root.add(model.root);
+    this.modelKey = modelKey;
+    this.leftLeg = model.rig.leftLeg;
+    this.rightLeg = model.rig.rightLeg;
+    this.leftArm = model.rig.leftArm;
+    this.weaponArm = model.rig.weaponArm;
+    this.headAnchor = model.rig.head ?? null;
+    this._modelAnimate = model.animate ?? null;
+    this._modelTime = Math.random() * 10;
 
     return root;
   }
@@ -1003,87 +965,15 @@ export class DialogueNPC {
   }
 
   _createSkeletonVisual() {
-    const root = new THREE.Group();
-    const bone = new THREE.MeshLambertMaterial({ color: 0xd8ceac, flatShading: true });
-    const oldBone = new THREE.MeshLambertMaterial({ color: 0x8b8978, flatShading: true });
-    const grin = new THREE.MeshBasicMaterial({ color: 0xc8ff83 });
-
-    // ДОБАВЛЕНО: Эффект PS1 для костей скелета
-    this.engine.applyPS1Effect(bone);
-    this.engine.applyPS1Effect(oldBone);
-    this.engine.applyPS1Effect(grin);
-
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.25), bone);
-    pelvis.position.y = 0.75;
-    root.add(pelvis);
-
-    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.76, 5), oldBone);
-    spine.position.y = 1.16;
-    root.add(spine);
-
-    for (let index = 0; index < 5; index += 1) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 3, 6, Math.PI), bone);
-      rib.position.set(0, 1.14 + index * 0.105, 0);
-      rib.rotation.z = Math.PI;
-      root.add(rib);
-    }
-
-    this.head = new THREE.Group();
-    this.head.position.y = 1.85;
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 5), bone);
-    skull.scale.y = 0.92;
-    this.head.add(skull);
-    const leftSocket = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.08, 0.035), oldBone);
-    leftSocket.position.set(-0.105, 0.02, -0.3);
-    const rightSocket = leftSocket.clone();
-    rightSocket.position.x = 0.105;
-    this.head.add(leftSocket, rightSocket);
-    root.add(this.head);
-
-    this.jaw = new THREE.Group();
-    this.jaw.position.y = 1.63;
-    const jawBone = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.22), bone);
-    jawBone.position.z = -0.02;
-    this.jaw.add(jawBone);
-    for (let tooth = 0; tooth < 5; tooth += 1) {
-      const toothMesh = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.075, 0.035), grin);
-      toothMesh.position.set((tooth - 2) * 0.07, 0.055, -0.13);
-      this.jaw.add(toothMesh);
-    }
-    root.add(this.jaw);
-
-    this.leftHand = this._makeSkeletonArm(-0.37, 1.43, -1, bone);
-    this.rightHand = this._makeSkeletonArm(0.37, 1.43, 1, bone);
-    root.add(this.leftHand, this.rightHand);
-
-    for (const x of [-0.16, 0.16]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.75, 5), oldBone);
-      leg.position.set(x, 0.37, 0);
-      root.add(leg);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.32), bone);
-      foot.position.set(x, 0.03, -0.1);
-      root.add(foot);
-    }
-
-    this.grinLight = new THREE.PointLight(0xb7f675, 1.7, 3.6, 2);
-    this.grinLight.position.set(0, 1.65, -0.45);
-    root.add(this.grinLight);
-    return root;
-  }
-
-  _makeSkeletonArm(x, y, direction, material) {
-    const arm = new THREE.Group();
-    arm.position.set(x, y, 0);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.48, 5), material);
-    upper.position.y = -0.22;
-    upper.rotation.z = direction * 0.22;
-    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.42, 5), material);
-    lower.position.set(direction * 0.1, -0.58, 0);
-    lower.rotation.z = direction * -0.25;
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 5, 4), material);
-    palm.position.set(direction * 0.17, -0.79, 0);
-    arm.add(upper, lower, palm);
-    return arm;
+    // Модель — characters/friends.js (кошачий череп, полосатый хвост).
+    // update() анимирует те же узлы, что и раньше: head, jaw, руки, свет.
+    const model = buildCharacter('cheshire_skeleton', { engine: this.engine });
+    this.head = model.rig.head;
+    this.jaw = model.rig.jaw;
+    this.leftHand = model.rig.leftHand;
+    this.rightHand = model.rig.rightHand;
+    this.grinLight = model.rig.grinLight;
+    return model.root;
   }
 }
 
@@ -1215,72 +1105,19 @@ export class HatterNPC {
     });
   }
 
+  /** Ключ облика: Бродячий Шляпник и Торговец переопределяют (NewNPC.js). */
+  _hatterModelKey() {
+    return 'hatter';
+  }
+
   _createHatterVisual() {
-    const root = new THREE.Group();
-    const rust = new THREE.MeshLambertMaterial({ color: 0x6e4a38, flatShading: true });
-    const brass = new THREE.MeshLambertMaterial({ color: 0x97793f, flatShading: true });
-    const felt = new THREE.MeshLambertMaterial({ color: 0x3c2b52, flatShading: true });
-    const bone = new THREE.MeshLambertMaterial({ color: 0xcabfa4, flatShading: true });
-    this.engine.applyPS1Effect(rust);
-    this.engine.applyPS1Effect(brass);
-    this.engine.applyPS1Effect(felt);
-    this.engine.applyPS1Effect(bone);
-
-    // Ноги: неестественно длинные тонкие штыри — «высокий и худой».
-    for (const x of [-0.14, 0.14]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.25, 5), rust);
-      leg.position.set(x, 0.62, 0);
-      root.add(leg);
-    }
-
-    // Тело: стопка шестерёнок. Каждая — цилиндр с зубьями-боксами по ободу.
-    this.gears = [];
-    const gearSpecs = [
-      { radius: 0.34, y: 1.42, teeth: 7 },
-      { radius: 0.27, y: 1.74, teeth: 6 },
-      { radius: 0.31, y: 2.04, teeth: 7 },
-    ];
-    for (const spec of gearSpecs) {
-      const gear = new THREE.Group();
-      gear.position.y = spec.y;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(spec.radius, spec.radius, 0.16, 8), rust);
-      gear.add(disc);
-      for (let t = 0; t < spec.teeth; t += 1) {
-        const angle = (t / spec.teeth) * Math.PI * 2;
-        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.09), brass);
-        tooth.position.set(Math.cos(angle) * (spec.radius + 0.05), 0, Math.sin(angle) * (spec.radius + 0.05));
-        tooth.rotation.y = -angle;
-        gear.add(tooth);
-      }
-      root.add(gear);
-      this.gears.push(gear);
-    }
-
-    // Худая шея и маленькая голова, задавленная гигантской шляпой.
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.34, 5), bone);
-    neck.position.y = 2.32;
-    root.add(neck);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), bone);
-    head.position.y = 2.56;
-    root.add(head);
-
-    // ШЛЯПА: неприлично высокий цилиндр — силуэт, читаемый сквозь туман.
-    this.hat = new THREE.Group();
-    this.hat.position.y = 2.72;
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 8), felt);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.27, 1.05, 7), felt);
-    crown.position.y = 0.55;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.12, 7), brass);
-    band.position.y = 0.14;
-    this.hat.add(brim, crown, band);
-    root.add(this.hat);
-
-    // Часовое сердце: тёплый тикающий свет между шестерёнками.
-    this.tickLight = new THREE.PointLight(0xe8b25f, 1.6, 4.5, 2);
-    this.tickLight.position.y = 1.74;
-    root.add(this.tickLight);
-
-    return root;
+    // Модель — characters/friends.js: стопка шестерёнок, цилиндр-небоскрёб.
+    // update() крутит this.gears, качает this.hat и мерцает this.tickLight.
+    const model = buildCharacter(this._hatterModelKey(), { engine: this.engine });
+    this.gears = model.rig.gears;
+    this.hat = model.rig.hat;
+    this.tickLight = model.rig.tickLight;
+    return model.root;
   }
 }
 
@@ -1437,95 +1274,17 @@ export class NemesisNPC {
   }
 
   _createRabbitVisual() {
-    const root = new THREE.Group();
-    const fur = new THREE.MeshLambertMaterial({ color: 0xd9d2c8, flatShading: true });
-    const oldFur = new THREE.MeshLambertMaterial({ color: 0xa8a098, flatShading: true });
-    const gold = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-    const redEye = new THREE.MeshBasicMaterial({ color: 0xff2b3a });
-    this.engine.applyPS1Effect(fur);
-    this.engine.applyPS1Effect(oldFur);
-
-    // Гротескно вытянутый торс: гуманоид, которого «растянуло» временем.
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 1.5, 6), fur);
-    torso.position.y = 1.15;
-    root.add(torso);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.42), oldFur);
-    chest.position.y = 1.75;
-    root.add(chest);
-
-    // Узкая голова с плоской мордой.
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 5), fur);
-    head.position.y = 2.25;
-    head.scale.set(0.85, 1.2, 0.95);
-    root.add(head);
-    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.18), oldFur);
-    muzzle.position.set(0, 2.18, -0.3);
-    root.add(muzzle);
-    for (const x of [-0.11, 0.11]) {
-      const eyeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.03), redEye);
-      eyeMesh.position.set(x, 2.31, -0.29);
-      root.add(eyeMesh);
-    }
-
-    // ДЛИННЫЕ ЛОМАНЫЕ УШИ: два сегмента с изломом в разные стороны.
-    this.leftEar = this._makeBrokenEar(-0.15, 0.34, fur, oldFur);
-    this.rightEar = this._makeBrokenEar(0.15, -0.52, fur, oldFur);
-    root.add(this.leftEar, this.rightEar);
-
-    // Свободная лапа — неестественно длинная, до земли.
-    const idleArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 0.18), fur);
-    idleArm.position.set(-0.52, 1.35, 0);
-    idleArm.rotation.z = 0.12;
-    root.add(idleArm);
-
-    // ЛАПА С ЧАСАМИ: держит светящийся диск перед собой, как приговор.
-    this.watchArm = new THREE.Group();
-    this.watchArm.position.set(0.52, 1.95, 0);
-    this.watchArm.rotation.x = -0.7;
-    const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 0.18), fur);
-    armMesh.position.y = -0.5;
-    this.watchArm.add(armMesh);
-
-    this.watch = new THREE.Group();
-    this.watch.position.set(0, -1.05, -0.12);
-    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 10), gold);
-    dial.rotation.x = Math.PI / 2;
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.02), redEye);
-    hand.position.set(0, 0.05, -0.05);
-    this.watch.add(dial, hand);
-    this.watchArm.add(this.watch);
-
-    this.watchLight = new THREE.PointLight(0xffd27a, 3.2, 8, 2);
-    this.watchLight.position.set(0, -1.05, -0.3);
-    this.watchArm.add(this.watchLight);
-    root.add(this.watchArm);
-
-    // Ноги-ходули.
-    for (const x of [-0.2, 0.2]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 1.0, 5), oldFur);
-      leg.position.set(x, 0.5, 0);
-      root.add(leg);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.52), fur);
-      foot.position.set(x, 0.05, -0.12);
-      root.add(foot);
-    }
-
-    // Гротеск достигается масштабом: та же кукла, но 2.2x — выше любого дома-гриба.
+    // Модель — characters/friends.js: алый жилет, сшитый рот, ломаные уши.
+    // Гротеск достигается масштабом: та же кукла, но 2.2x — выше дома-гриба.
+    const model = buildCharacter('white_rabbit', { engine: this.engine });
+    this.leftEar = model.rig.leftEar;
+    this.rightEar = model.rig.rightEar;
+    this.watchArm = model.rig.watchArm;
+    this.watch = model.rig.watch;
+    this.watchLight = model.rig.watchLight;
+    const root = model.root;
     root.scale.setScalar(this.scaleFactor);
     return root;
-  }
-
-  _makeBrokenEar(x, kink, fur, oldFur) {
-    const ear = new THREE.Group();
-    ear.position.set(x, 2.5, 0);
-    ear.rotation.z = kink;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.05), fur);
-    lower.position.y = 0.3;
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.55, 0.045), oldFur);
-    upper.position.set(0, 0.78, 0);
-    upper.rotation.z = -kink * 2.1; // излом в противоположную сторону
-    ear.add(lower, upper);
-    return ear;
   }
 }
 

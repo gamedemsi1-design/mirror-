@@ -1,0 +1,421 @@
+<!-- FILE: index.html -->
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Зеркальная Тюрьма — прототип grimdark surrealism RPG"
+    />
+    <title>Зеркальная Тюрьма</title>
+  </head>
+  <body>
+    <div id="game-root" aria-label="3D игровое поле"></div>
+
+    <div id="ui-layer">
+      <div class="screen-vignette"></div>
+      <div class="screen-scanlines"></div>
+      <!-- П.10: виньетка низкой плоти (opacity рулит UI.update). -->
+      <div id="lowhp-vignette" class="lowhp-vignette" aria-hidden="true"></div>
+
+      <header id="hud">
+        <!-- РЕДИЗАЙН: заголовок и виталы собраны в компактную ЛЕВУЮ колонку.
+             Правый верхний угол полностью отдан миникарте-радару и её стеку
+             (target-panel живёт ТАМ ЖЕ — см. #hud-right ниже: поток flex
+             гарантирует, что панель цели и трекер задач никогда не наедут). -->
+        <div class="hud-left">
+          <div class="title-plate">
+            <span class="title-plate__eyebrow">GRIMDARK SURREALISM // LOOKING-GLASS WASTES</span>
+            <h1>ПУСТОШИ ЗАЗЕРКАЛЬЯ</h1>
+          </div>
+
+          <div class="vitals-panel" aria-label="Состояние героя">
+          <div class="vitals-panel__line">
+            <span data-i18n="hud_health">ПЛОТЬ</span>
+            <strong id="health-text">100 / 100</strong>
+          </div>
+          <div class="bar bar--health" aria-hidden="true">
+            <div id="health-fill" class="bar__fill"></div>
+          </div>
+          <!-- СПРИНТ 2: Выносливость. Тратится на рывок [SHIFT], блок [ПКМ]
+               и комбо-удары [ЛКМ]; восстанавливается в покое (UI.js). -->
+          <div class="vitals-panel__line vitals-panel__line--small">
+            <span data-i18n="hud_stamina">ВЫНОСЛИВОСТЬ</span>
+            <strong id="stamina-text">100</strong>
+          </div>
+          <div class="bar bar--stamina" aria-hidden="true">
+            <div id="stamina-fill" class="bar__fill"></div>
+          </div>
+          <div class="vitals-panel__line vitals-panel__line--small">
+            <span data-i18n="hud_damage">СИЛА КЛИНКА</span>
+            <strong id="damage-text">18</strong>
+          </div>
+          <!-- П.7: строка «В РУКАХ» — имя текущего оружия (смена по колесу мыши). -->
+          <div class="vitals-panel__line vitals-panel__line--tiny">
+            <span data-i18n="hud_weapon">В РУКАХ</span>
+            <strong id="weapon-name">Перочинный нож</strong>
+          </div>
+          <!-- RPG: ГОЛОД/УСТАЛОСТЬ — тонкие шкалы выживания. -->
+          <div class="vitals-panel__line vitals-panel__line--tiny">
+            <span data-i18n="hud_hunger">ГОЛОД</span>
+            <strong id="hunger-value">0</strong>
+          </div>
+          <div class="bar bar--hunger" aria-hidden="true">
+            <div id="hunger-fill" class="bar__fill"></div>
+          </div>
+          <div class="vitals-panel__line vitals-panel__line--tiny">
+            <span data-i18n="hud_fatigue">УСТАЛОСТЬ</span>
+            <strong id="fatigue-value">0</strong>
+          </div>
+          <div class="bar bar--fatigue" aria-hidden="true">
+            <div id="fatigue-fill" class="bar__fill"></div>
+          </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Центр экрана — настоящий raycast-луч камеры; Player.js направляет по нему клинок и магию. -->
+      <div id="crosshair" aria-hidden="true">
+        <i></i><b></b><em></em><span></span><u></u>
+      </div>
+
+      <!-- Небольшой focus gate решает главную проблему Preview/iframe: клик по
+           нему отдаёт клавиатуру и pointer lock именно Canvas, а не редактору. -->
+      <button id="focus-gate" class="focus-gate" type="button">
+        <span>ЩЁЛКНИ, ЧТОБЫ ВЕРНУТЬ СЕБЕ ТЕЛО</span>
+        <small>WASD — ИДТИ &nbsp; • &nbsp; МЫШЬ — СМОТРЕТЬ</small>
+      </button>
+
+      <!-- СПРИНТ 4: миникарта-радар. Рисует UI.updateMinimap() каждый кадр:
+           игрок в центре, враги — красные, сундуки — золотые. Радиус 50 м. -->
+      <!-- ХАБ МИНИМАЛИЗМА: правая колонка — один flex-стек, а не накладывающиеся
+           виджеты. Миникарта сверху, под ней строка времени/места, дальше —
+           стройный трекер задачи. Никто никого не закрывает. -->
+      <div id="hud-right" class="hud-right">
+        <canvas id="minimap" width="150" height="150" aria-label="Радар"></canvas>
+        <div class="world-widget" aria-label="Время и место">
+          <strong id="clock-text">☀ 10:00</strong>
+          <span id="weather-text">· ясно</span>
+          <span id="biome-text" class="world-widget__biome">Грибные Пустоши</span>
+        </div>
+        <!-- Панель цели — В ПОТОКЕ правой колонки: ниже виджета времени,
+             выше трекера. Скрыта = не занимает места, видима = трекер
+             сам съезжает ниже. Наложений больше не существует. -->
+        <div id="target-panel" class="target-panel is-hidden" aria-live="polite">
+          <span class="target-panel__label" data-i18n="target_lock">ЦЕЛЬ ЗАПЕРТА</span>
+          <strong id="target-name">—</strong>
+          <div class="bar bar--enemy" aria-hidden="true">
+            <div id="target-health-fill" class="bar__fill"></div>
+          </div>
+          <span id="target-health-text" class="target-panel__health">—</span>
+        </div>
+        <aside id="quest-tracker" class="quest-tracker is-hidden" aria-live="polite">
+          <div class="quest-tracker__head">
+            <span class="quest-tracker__crown" data-i18n="tracker_crown">ЗАДАЧА</span>
+            <span id="tracker-dist" class="quest-tracker__dist"></span>
+          </div>
+          <strong id="tracker-title">—</strong>
+          <p id="tracker-text">—</p>
+        </aside>
+      </div>
+
+      <div id="interaction-prompt" class="interaction-prompt is-hidden"></div>
+      <div id="status-log" class="status-log" aria-live="polite"></div>
+
+      <!-- НАКАТ: HUD почищен — компактная фишка вместо простыни хоткеев. -->
+      <aside id="controls-card" class="controls-card" aria-label="Осколки памяти">
+        <div class="controls-card__head">ОСКОЛКИ ПАМЯТИ: <strong id="shards-count">2</strong></div>
+      </aside>
+
+      <!-- Обучающая подсказка (AAA-стиль: по одной, контекстной). -->
+      <div id="hint-bar" class="hint-bar is-hidden" role="status"></div>
+
+      <!-- Читалка записок мира (Дневник прошлых гостей). -->
+      <section id="notes-reader" class="notes-reader is-hidden" aria-modal="true" role="dialog" aria-label="Записка">
+        <h3 id="notes-title">Записка</h3>
+        <p id="notes-body"></p>
+        <em id="notes-foot"></em>
+        <button id="notes-close" class="screen-close" type="button" data-i18n="notes_close">УБРАТЬ [ESC]</button>
+      </section>
+
+      <!-- Бестиарий [N]: «с кем мы воюем». Открывается по мере встреч. -->
+      <section id="bestiary-screen" class="bestiary is-hidden" aria-modal="true" role="dialog" aria-label="Бестиарий">
+        <h2 data-i18n="bestiary_title">БЕСТИАРИЙ</h2>
+        <p class="bestiary__sub" data-i18n="bestiary_sub">С кем мы воюем — записи встреченного.</p>
+        <div id="bestiary-list" class="bestiary__list"></div>
+        <button id="bestiary-close" class="screen-close" type="button">ЗАКРЫТЬ [N]</button>
+      </section>
+
+      <!-- ГЛАВНОЕ МЕНЮ: игра видна за блюром, мир живёт своей жизнью. -->
+      <section id="menu-screen" class="menu-screen is-hidden" aria-modal="true" role="dialog" aria-label="Главное меню">
+        <div class="menu-screen__vignette"></div>
+        <div class="menu-screen__panel">
+          <p class="menu-screen__eyebrow">GRIMDARK SURREALISM // LOOKING-GLASS WASTES</p>
+          <h1 class="menu-screen__title">ПУСТОШИ<br>ЗАЗЕРКАЛЬЯ</h1>
+          <p class="menu-screen__sub" data-i18n="menu_sub">Здесь всё решает Двор, и даже туман имеет репутацию.</p>
+          <div class="menu-screen__buttons">
+            <button id="menu-continue" class="menu-button is-hidden" type="button" data-i18n="menu_continue">ПРОДОЛЖИТЬ</button>
+            <button id="menu-new" class="menu-button menu-button--primary" type="button" data-i18n="menu_new">НОВАЯ ИГРА</button>
+            <button id="menu-ngplus" class="menu-button is-hidden" type="button" data-i18n="menu_ngplus">НОВЫЙ КРУГ ЗА СТЕКЛОМ</button>
+            <button id="menu-legacy" class="menu-button" type="button" data-i18n="menu_legacy">ЗАЛ ЭХА</button>
+            <!-- SETTINGS — всегда английским шрифтом: иностранец с ходу
+                 найдёт, где меняется язык (сам язык живёт ВНУТРИ настроек —
+                 отдельной кнопки в меню больше нет, пожелание игрока). -->
+            <button id="menu-settings" class="menu-button" type="button">SETTINGS</button>
+          </div>
+          <p class="menu-screen__hint" data-i18n="menu_hint">Пролог начнётся сам. Его можно пропустить. [ESC] — пауза уже в игре.</p>
+        </div>
+      </section>
+
+      <!-- НАСТРОЙКИ: из меню и из паузы. Управление — справкой сюда же. -->
+      <section id="settings-modal" class="settings-modal is-hidden" aria-modal="true" role="dialog" aria-label="Настройки">
+        <h2 data-i18n="set_title">НАСТРОЙКИ</h2>
+        <label class="settings-row" ><span data-i18n="set_volume">Громкость</span>
+          <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.9">
+        </label>
+        <label class="settings-row"><span data-i18n="set_sens">Чувствительность мыши</span>
+          <input id="set-sens" type="range" min="0.4" max="2" step="0.05" value="1">
+        </label>
+        <label class="settings-row"><span data-i18n="set_quality">Качество картинки</span>
+          <select id="set-quality">
+            <option value="low" data-i18n="set_quality_low">Эконом (без SSAO/Bloom)</option>
+            <option value="medium" selected data-i18n="set_quality_medium">Стандарт</option>
+            <option value="high" data-i18n="set_quality_high">Сочное (дороже)</option>
+          </select>
+        </label>
+        <label class="settings-row settings-row--check"><span data-i18n="set_crt">Эффект «старое стекло» (фишай+сканлайны)</span>
+          <input id="set-crt" type="checkbox" checked>
+        </label>
+        <label class="settings-row"><span data-i18n="set_lang">Язык / Language</span>
+          <select id="set-lang">
+            <option value="ru" selected>Русский</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="settings-row"><span data-i18n="set_difficulty">Сложность Зазеркалья</span>
+          <select id="set-difficulty">
+            <option value="easy" data-i18n="set_difficulty_easy">Терпимое (мягче: −25% урона, −20% голода)</option>
+            <option value="normal" selected data-i18n="set_difficulty_normal">Обычное</option>
+            <option value="ruthless" data-i18n="set_difficulty_ruthless">Безжалостное (+30% урона, +30% голода, Кролик нетерпелив)</option>
+          </select>
+        </label>
+        <details class="settings-controls">
+          <summary data-i18n="set_controls">УПРАВЛЕНИЕ (справка)</summary>
+          <p><kbd>WASD</kbd> идти · <kbd>SHIFT</kbd> спринт / 2x — рывок · <kbd>SPACE</kbd> прыгнуть</p>
+          <p><kbd>ЛКМ</kbd> комбо / держать — заряд · <kbd>ПКМ</kbd> блок (вовремя — парирование)</p>
+          <p><kbd>TAB</kbd> цель · <kbd>F</kbd> сгусток бездны · <kbd>E</kbd> говорить/взять</p>
+          <p><kbd>G</kbd> союзник (Осколки 60+) · <kbd>X</kbd> тень · <kbd>C</kbd> приём оружия · <kbd>I</kbd> карманы</p>
+          <p><kbd>T</kbd> котелок у очага · встречный удар в замах врага — парирование (стан + добивание ×2)</p>
+          <p><kbd>J</kbd> журнал · <kbd>K</kbd> навыки · <kbd>M</kbd> карта · <kbd>N</kbd> бестиарий</p>
+          <p><kbd>P</kbd>/<kbd>ESC</kbd> пауза · <kbd>1..9</kbd> ответы в диалоге</p>
+        </details>
+        <button id="settings-close" class="screen-close" type="button" data-i18n="set_done">ГОТОВО</button>
+      </section>
+
+      <!-- П.9: ЗАЛ ЭХА — сквозная галерея трофеев всех забегов (меню). -->
+      <section id="legacy-modal" class="settings-modal is-hidden" aria-modal="true" role="dialog" aria-label="Зал Эха">
+        <h2 data-i18n="legacy_title">ЗАЛ ЭХА</h2>
+        <p class="menu-hint" data-i18n="legacy_sub">Стекло помнит все круги: сталь, талисманы, финалы, встреченные морды.</p>
+        <div class="settings-controls" style="display:block">
+          <p><b data-i18n="legacy_cycles">Кругов «За Стеклом»:</b> <span id="legacy-cycles">0</span></p>
+          <p><b data-i18n="legacy_weapons">Сталь:</b> <span id="legacy-weapons">—</span></p>
+          <p><b data-i18n="legacy_artifacts">Талисманы:</b> <span id="legacy-artifacts">—</span></p>
+          <p><b data-i18n="legacy_endings">Финалы:</b> <span id="legacy-endings">—</span></p>
+          <p><b data-i18n="legacy_bestiary">Бестиарий:</b> <span id="legacy-bestiary">—</span></p>
+        </div>
+        <button id="legacy-close" class="screen-close" type="button" data-i18n="legacy_close">ЗАКРЫТЬ</button>
+      </section>
+
+      <!-- П.8: ЗЕРКАЛА-ПАМЯТИ — экспорт/импорт забега строкой Base64. -->
+      <section id="share-modal" class="settings-modal is-hidden" aria-modal="true" role="dialog" aria-label="Зеркала-памяти">
+        <h2 id="share-title" data-i18n="share_export_title">ЭКСПОРТ ЗАБЕГА</h2>
+        <p class="menu-hint" data-i18n="share_hint">Строка — это весь твой забег. Скопируй её и сохрани: стекло помнит текст.</p>
+        <textarea id="share-text" rows="8" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0d0a14;color:#e6d3ac;border:1px solid #5a4a6a;font-family:monospace;font-size:11px;padding:8px;resize:vertical"></textarea>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+          <button id="share-copy" class="menu-button" type="button" data-i18n="share_copy">СКОПИРОВАТЬ</button>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+          <button id="share-apply" class="menu-button" type="button" data-i18n="share_apply">ЗАГРУЗИТЬ ИЗ СТРОКИ</button>
+        </div>
+        <button id="share-close" class="screen-close" type="button" data-i18n="set_done">ГОТОВО</button>
+      </section>
+
+      <!-- КАТСЦЕНА: летербокс + титры (пролог). Поля рисует CSS-класс на body. -->
+      <section id="cinematic" class="cinematic is-hidden" aria-live="assertive">
+        <p id="cinematic-text" class="cinematic__text"></p>
+        <button id="cinematic-skip" class="cinematic__skip" type="button">ПРОПУСТИТЬ [E]</button>
+      </section>
+
+      <!-- Чёрная вспышка перехода (меню → пролог → игра). -->
+      <div id="fade-overlay" class="fade-overlay" aria-hidden="true"></div>
+
+      <!-- ИНВЕНТАРЬ: "Карманы Безумца". Открывается клавишей [I] (физическая
+           клавиша, в русской раскладке это [Ш]). Пока он открыт, игрок теряет
+           управление — как в диалоге. Список предметов рендерит UI.js. -->
+      <section id="inventory-screen" class="inventory is-hidden" aria-modal="true" role="dialog" aria-label="Инвентарь">
+        <div class="inventory__ornament inventory__ornament--left">♠</div>
+        <div class="inventory__ornament inventory__ornament--right">♥</div>
+        <div class="inventory__head">КАРМАНЫ БЕЗУМЦА</div>
+
+        <div class="inventory__slots">
+          <div class="inventory__slot">
+            <span class="inventory__slot-label">ОРУЖИЕ</span>
+            <strong id="slot-weapon">—</strong>
+          </div>
+          <div class="inventory__slot">
+            <span class="inventory__slot-label">ОДЕЖДА</span>
+            <strong id="slot-armor">—</strong>
+          </div>
+        </div>
+
+        <!-- Узел списка: UI.renderInventory() наполняет его строками предметов
+             с кнопками "Экипировать"/"Использовать". -->
+        <div id="inventory-list" class="inventory__list"></div>
+        <!-- RPG: панель припасов (ресурсы крафта). -->
+        <div id="inventory-resources" class="inventory__resources"></div>
+
+        <div class="inventory__footer">[I] / [ESC] ЗАКРЫТЬ КАРМАНЫ</div>
+      </section>
+
+      <section id="dialogue" class="dialogue is-hidden" aria-live="polite" aria-modal="true" role="dialog">
+        <div class="dialogue__ornament dialogue__ornament--left">☾</div>
+        <div class="dialogue__ornament dialogue__ornament--right">☽</div>
+        <div id="dialogue-speaker" class="dialogue__speaker">НЕИЗВЕСТНЫЙ</div>
+        <div id="dialogue-text" class="dialogue__text"></div>
+        <div id="dialogue-options" class="dialogue__options"></div>
+        <div class="dialogue__footer">[1–9] ВЫБРАТЬ СЛОВО &nbsp; [ESC] УМОЛКНУТЬ</div>
+      </section>
+
+      <!-- СПРИНТ 4: пауза. [P] замораживает физику и логику, рендер живёт. -->
+      <section id="pause-screen" class="pause-screen is-hidden" aria-live="polite">
+        <!-- ЖИВАЯ ПАУЗА (пожелание): поверх затемнения постоянно дрейфуют
+             два световых «тлеющих стекла» и рой замерших спор — чистый CSS
+             (pause-screen__aurora / __specks), дополняет анимацию часов. -->
+        <div class="pause-screen__aurora pause-screen__aurora--a" aria-hidden="true"></div>
+        <div class="pause-screen__aurora pause-screen__aurora--b" aria-hidden="true"></div>
+        <div class="pause-screen__specks" aria-hidden="true"></div>
+        <!-- ПАУЗА-ЧАСЫ: карманный хронометр Кролика. Стрелки докручиваются
+             и замирают, под циферблатом стекает капля времени (чистый CSS —
+             анимация рестартует сама, когда is-hidden снимается с display:none). -->
+        <div class="pause-watch" aria-hidden="true">
+          <svg viewBox="0 0 120 132" role="img">
+            <defs>
+              <radialGradient id="pw-face" cx="50%" cy="42%" r="65%">
+                <stop offset="0%" stop-color="#2b1c3f"/>
+                <stop offset="78%" stop-color="#150b24"/>
+                <stop offset="100%" stop-color="#070310"/>
+              </radialGradient>
+            </defs>
+            <!-- Вечные рунические кольца вокруг корпуса (встречное вращение —
+                 «шестерёнки остановленного времени»). -->
+            <circle cx="60" cy="72" r="59" class="pw-orbit"/>
+            <circle cx="60" cy="72" r="54.5" class="pw-orbit pw-orbit--inner"/>
+            <rect x="53" y="0" width="14" height="12" rx="3" class="pw-crown"/>
+            <circle cx="60" cy="14" r="7" class="pw-ring"/>
+            <circle cx="60" cy="72" r="52" class="pw-case"/>
+            <circle cx="60" cy="72" r="46" class="pw-face"/>
+            <g class="pw-ticks">
+              <line x1="60" y1="30" x2="60" y2="37"/>
+              <line x1="60" y1="107" x2="60" y2="114"/>
+              <line x1="18" y1="72" x2="25" y2="72"/>
+              <line x1="95" y1="72" x2="102" y2="72"/>
+            </g>
+            <g class="pw-hand pw-hand--hour"><line x1="60" y1="72" x2="60" y2="48"/></g>
+            <g class="pw-hand pw-hand--minute"><line x1="60" y1="72" x2="60" y2="34"/></g>
+            <circle cx="60" cy="72" r="3.4" class="pw-pin"/>
+            <circle cx="60" cy="72" r="52" class="pw-glass"/>
+          </svg>
+          <div class="pause-watch__melt"><i></i><i></i><i></i></div>
+        </div>
+        <h2 data-i18n="pause_title">ВРЕМЯ ОСТАНОВЛЕНО</h2>
+        <p data-i18n="pause_sub">Осколок слушает, как тикает застывший воздух.</p>
+        <!-- ИЕРАРХИЯ КНОПОК: размер = значимость. Самое важное (вернуться
+             в игру) — крупно и ярко; сервисное — средне; уход — мелко
+             и приглушённо (danger — еле заметная, чтобы не жать случайно). -->
+        <button id="pause-resume" class="pause-screen__button pause-screen__button--primary" type="button" data-i18n="pause_resume">ПРОДОЛЖИТЬ</button>
+        <!-- RPG: слоты сохранения (UI.renderSaveSlots) — рядом с «продолжить»:
+             сохраниться спрашивают рядом с возвратом в игру. -->
+        <div id="pause-save-slots" class="pause-screen__slots"></div>
+        <button id="pause-settings" class="pause-screen__button pause-screen__button--ghost pause-screen__button--minor" type="button">SETTINGS</button>
+        <!-- Экспорт/импорт из паузы убраны (шум для игрока в бою). Вместо них —
+             честный выход; стекло сохраняет забег перед уходом. -->
+        <button id="pause-menu" class="pause-screen__button pause-screen__button--ghost pause-screen__button--minor" type="button" data-i18n="pause_menu">В ГЛАВНОЕ МЕНЮ</button>
+        <button id="pause-quit" class="pause-screen__button pause-screen__button--ghost pause-screen__button--danger" type="button" data-i18n="pause_quit">ВЫЙТИ ИЗ ИГРЫ</button>
+        <small data-i18n="pause_back">[P] — ВЕРНУТЬ ВРЕМЯ</small>
+      </section>
+
+      <!-- RPG: ЖУРНАЛ [J] — квесты (активные/завершённые) и Дневник Королевы. -->
+      <section id="journal-screen" class="journal is-hidden" aria-modal="true" role="dialog" aria-label="Журнал">
+        <div class="journal__ornament">✎</div>
+        <div class="journal__head" data-i18n="journal_head">ЖУРНАЛ ОСКОЛКА</div>
+        <div class="journal__tabs">
+          <button id="journal-tab-quests" class="journal__tab is-active" type="button" data-i18n="journal_tab_quests">ЗАДАЧИ</button>
+          <button id="journal-tab-diary" class="journal__tab" type="button" data-i18n="journal_tab_diary">ДНЕВНИК КОРОЛЕВЫ</button>
+        </div>
+        <div id="journal-quests" class="journal__content"></div>
+        <div id="journal-diary" class="journal__content is-hidden"></div>
+        <button id="journal-close" class="screen-close" type="button">ЗАКРЫТЬ [J]</button>
+      </section>
+
+      <!-- RPG: ПЕРСОНАЖ [K] — характеристики, ветки навыков, фракции, достижения. -->
+      <section id="character-screen" class="character is-hidden" aria-modal="true" role="dialog" aria-label="Персонаж">
+        <div class="character__ornament">♛</div>
+        <div class="character__head" data-i18n="character_head">ПЕРСОНАЖ</div>
+        <div id="character-content" class="character__content"></div>
+        <button id="character-close" class="screen-close" type="button">ЗАКРЫТЬ [K]</button>
+      </section>
+
+      <!-- RPG: КАРТА МИРА [M] — биомы, туман войны, открытые места. -->
+      <section id="worldmap-screen" class="worldmap is-hidden" aria-modal="true" role="dialog" aria-label="Карта мира">
+        <div class="worldmap__head">КАРТА ЗАЗЕРКАЛЬЯ</div>
+        <!-- БАГ-ФИКС №34: расшифровка значков — боковая панель рядом с картой
+             (снизу она зажималась за край окна и была нечитаемой): значки
+             крупные, каждый со своим именем; управление — тут же столбиком. -->
+        <div class="worldmap__row">
+          <canvas id="worldmap-canvas" width="480" height="480"></canvas>
+          <aside class="worldmap__side">
+            <div class="worldmap__side-title">ЗНАЧКИ</div>
+            <div class="worldmap__legend"></div>
+            <div class="worldmap__hint"><strong>ЗАЖАТЬ</strong> — двигать<br><strong>КОЛЕСО</strong> — зум<br><strong>КЛИК</strong> — метка<br>повторный — снять<br>очаг — телепорт</div>
+          </aside>
+        </div>
+        <button id="worldmap-close" class="screen-close" type="button">ЗАКРЫТЬ [M]</button>
+      </section>
+
+      <!-- RPG: КРАФТ — Кузница / Алхимический стол / Часовой механизм / Алтарь. -->
+      <section id="crafting-screen" class="crafting is-hidden" aria-modal="true" role="dialog" aria-label="Ремесло">
+        <div class="crafting__ornament">⚒</div>
+        <div id="crafting-title" class="crafting__head">КУЗНИЦА</div>
+        <div id="crafting-list" class="crafting__list"></div>
+        <div id="crafting-resources" class="crafting__resources"></div>
+        <button id="crafting-close" class="screen-close" type="button">ОТОЙТИ [ESC]</button>
+      </section>
+
+      <!-- RPG: КОНЦОВКА — один из шести финалов партии. -->
+      <section id="ending-screen" class="ending is-hidden" aria-modal="true" role="dialog" aria-label="Концовка">
+        <div class="ending__ornament">♔</div>
+        <h2 id="ending-title" class="ending__title" data-i18n="ending_crown">ФИНАЛ</h2>
+        <p id="ending-text" class="ending__text"></p>
+        <div id="ending-stats" class="ending__stats"></div>
+        <div class="ending__buttons">
+          <button id="ending-continue" class="pause-screen__button" type="button" data-i18n="ending_continue">ПРОДОЛЖИТЬ БРОДИТЬ</button>
+          <button id="ending-restart" class="pause-screen__small-btn" type="button" data-i18n="ending_restart">НАЧАТЬ ЗАНОВО</button>
+        </div>
+      </section>
+
+      <!-- RPG: оверлей сна у очага (main глушит на 10 секунд). -->
+      <div id="rest-overlay" class="rest-overlay is-hidden">
+        <div id="rest-label" class="rest-overlay__label">Ты засыпаешь...</div>
+      </div>
+
+      <section id="death-screen" class="death-screen is-hidden" aria-live="assertive">
+        <div class="death-screen__sigil">☠</div>
+        <h2>ЗЕРКАЛО ВЫПИЛО ТВОЁ ИМЯ</h2>
+        <p>Нажми <kbd>R</kbd>, чтобы собрать осколки тела у пробуждения.</p>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a2d94c302cfb8d65',t:'MTc4NzE0Mzk2OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

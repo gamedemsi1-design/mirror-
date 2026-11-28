@@ -1,0 +1,19 @@
+{
+  "_comment": "FILE: package.json — JSON does not permit // comments; this preserves the requested path marker.",
+  "name": "mirror-prison-grimdark-rpg",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "three": "^0.179.1"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  }
+}
